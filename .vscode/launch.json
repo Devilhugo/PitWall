@@ -1,0 +1,35 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Backend (API)",
+            "type": "node",
+            "request": "launch",
+            "cwd": "${workspaceFolder}/backend",
+            "program": "${workspaceFolder}/backend/src/server.js",
+            "envFile": "${workspaceFolder}/backend/.env"
+        },
+        {
+            "name": "Mobile (émulateur Android)",
+            "type": "dart",
+            "request": "launch",
+            "cwd": "${workspaceFolder}/mobile",
+            "program": "lib/main.dart"
+        },
+        {
+            "name": "Mobile (Windows desktop)",
+            "type": "dart",
+            "request": "launch",
+            "cwd": "${workspaceFolder}/mobile",
+            "program": "lib/main.dart",
+            "deviceId": "windows",
+            "toolArgs": ["--dart-define=API_URL=http://localhost:3000/api"]
+        }
+    ],
+    "compounds": [
+        {
+            "name": "Backend + Mobile (Windows)",
+            "configurations": ["Backend (API)", "Mobile (Windows desktop)"]
+        }
+    ]
+}

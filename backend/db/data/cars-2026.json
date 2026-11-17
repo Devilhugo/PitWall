@@ -1,0 +1,363 @@
+{
+  "season": 2026,
+  "generatedAt": "2026-11-04T09:51:22.281Z",
+  "source": "Wikimedia Commons",
+  "f1": {
+    "1": {
+      "carModel": "McLaren MCL40",
+      "imagePath": "cars/f1-1-cf6f4f8f.jpg",
+      "credit": "Photo : Martin Lee from London, UK, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Mclaren_MCL40_-_Lando_Norris_approaches_Spoon_Curve_at_Suzuka_during_the_2026_Japanese_GP_(55195326398).jpg"
+    },
+    "3": {
+      "carModel": "Red Bull Racing RB22",
+      "imagePath": "cars/f1-3-f3b6967d.jpg",
+      "credit": "Photo : [1], CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Max_Verstappen_Red_Bull_Racing_RB22_F1_Racing_Team_Car.jpg"
+    },
+    "5": {
+      "carModel": "Audi R26",
+      "imagePath": "cars/f1-5-77d0e2b1.jpg",
+      "credit": "Photo : Yu Chu Chin, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Audi_R26_of_Gabriel_Bortoleto_(028A8492).jpg"
+    },
+    "6": {
+      "carModel": "Red Bull Racing RB22",
+      "imagePath": "cars/f1-6-feee1fb1.jpg",
+      "credit": "Photo : Yu Chu Chin, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Red_Bull_Racing_RB22_of_Isack_Hadjar_(028A8061).jpg"
+    },
+    "10": {
+      "carModel": "Alpine A526",
+      "imagePath": "cars/f1-10-d2f9504a.jpg",
+      "credit": "Photo : Der Alf, CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:F1_2026,_Alpine_F1_Team,_Alpine_A526,_Pierre_Gasly,_Spa_Francorchamps_(55425960465).jpg"
+    },
+    "11": {
+      "carModel": "Cadillac MAC-26",
+      "imagePath": "cars/f1-11-c4562484.jpg",
+      "credit": "Photo : Yu Chu Chin, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Cadillac_MAC-26_of_Sergio_P%C3%A9rez_(028A8062).jpg"
+    },
+    "12": {
+      "carModel": "Mercedes W17",
+      "imagePath": "cars/f1-12-2ba67d13.jpg",
+      "credit": "Photo : Martin Lee from London, UK, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Mercedes_W17_-_Kimi_Antonelli_approaches_Spoon_Curve_at_Suzuka_during_the_2026_Japanese_GP_(55194289192).jpg"
+    },
+    "14": {
+      "carModel": "Aston Martin AMR26",
+      "imagePath": "cars/f1-14-5856ec31.jpg",
+      "credit": "Photo : Der Alf, CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:F1_2026,_Aston_Martin_F1_Team,_Aston_Martin_AMR26,_Fernando_Alonso,_Spa_Francorchamps_(55425688703).jpg"
+    },
+    "16": {
+      "carModel": "Ferrari SF-26",
+      "imagePath": "cars/f1-16-ba6ee447.jpg",
+      "credit": "Photo : Martin Lee from London, UK, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Ferrari_SF-26_-_Charles_Leclerc_approaches_Spoon_Curve_at_Suzuka_during_the_2026_Japanese_GP_(55194289242)_(cropped).jpg"
+    },
+    "18": {
+      "carModel": "Aston Martin AMR26",
+      "imagePath": "cars/f1-18-3d909041.jpg",
+      "credit": "Photo : Der Alf, CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:F1_2026,_Aston_Martin_F1_Team,_Aston_Martin_AMR26,_Lance_Stroll,_Spa_Francorchamps_(55424594532).jpg"
+    },
+    "22": {
+      "carModel": "Racing Bulls VCARB 03",
+      "imagePath": "cars/f1-22-512bd382.jpg",
+      "credit": "Photo : Lukas Raich, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:FIA_F1_Austria_2026_Nr._41_Lindblad_(1).jpg"
+    },
+    "23": {
+      "carModel": "Williams FW48",
+      "imagePath": "cars/f1-23-fa961d6c.jpg",
+      "credit": "Photo : Yu Chu Chin, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Williams_FW48_of_Alexander_Albon_(028A8065).jpg"
+    },
+    "27": {
+      "carModel": "Audi R26",
+      "imagePath": "cars/f1-27-772b1fa6.jpg",
+      "credit": "Photo : Der Alf, CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:F1_2026,_Audi_F1_Team,_Audi_R26,_Nico_H%C3%BClkenberg,_Spa_Francorchamps_(55425960870).jpg"
+    },
+    "30": {
+      "carModel": "Red Bull Racing RB22",
+      "imagePath": "cars/f1-30-b06b0106.jpg",
+      "credit": "Photo : Yu Chu Chin, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Red_Bull_Racing_RB22_of_Max_Verstappen_(028A8078).jpg"
+    },
+    "31": {
+      "carModel": "Haas VF-26",
+      "imagePath": "cars/f1-31-bcc8ba47.jpg",
+      "credit": "Photo : Der Alf, CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:F1_2026,_TGR_Haas_F1_Team,_Haas_VF-26,_Oliver_Bearman,_Esteban_Ocon,_Spa_Francorchamps_(55425688103).jpg"
+    },
+    "41": {
+      "carModel": "Racing Bulls VCARB 03",
+      "imagePath": "cars/f1-41-512bd382.jpg",
+      "credit": "Photo : Lukas Raich, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:FIA_F1_Austria_2026_Nr._41_Lindblad_(1).jpg"
+    },
+    "43": {
+      "carModel": "Alpine A526",
+      "imagePath": "cars/f1-43-f66410d0.jpg",
+      "credit": "Photo : Yu Chu Chin, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Alpine_A526_of_Franco_Colapinto_(028A8049).jpg"
+    },
+    "44": {
+      "carModel": "Ferrari SF-26",
+      "imagePath": "cars/f1-44-485657f7.jpg",
+      "credit": "Photo : Yu Chu Chin, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Ferrari_SF-26_of_Lewis_Hamilton_(028A8067).jpg"
+    },
+    "50": {
+      "carModel": "Haas VF-26",
+      "imagePath": "cars/f1-50-2c64babb.jpg",
+      "credit": "Photo : Der Alf, CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:F1_2026,_TGR_Haas_F1_Team,_Haas_VF-26,_Oliver_Bearman,_Spa_Francorchamps_(55425959105).jpg"
+    },
+    "55": {
+      "carModel": "Williams FW48",
+      "imagePath": "cars/f1-55-fa961d6c.jpg",
+      "credit": "Photo : Yu Chu Chin, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Williams_FW48_of_Alexander_Albon_(028A8065).jpg"
+    },
+    "63": {
+      "carModel": "Mercedes W17",
+      "imagePath": "cars/f1-63-5842875c.jpg",
+      "credit": "Photo : Martin Lee from London, UK, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Mercedes_W17_-_George_Russell_exits_the_final_chicane_at_Suzuka_during_the_2026_Japanese_GP_(55195432314).jpg"
+    },
+    "77": {
+      "carModel": "Cadillac MAC-26",
+      "imagePath": "cars/f1-77-0913d84b.jpg",
+      "credit": "Photo : Liauzh, CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:2026_Chinese_GP_-_Cadillac_-_MAC-26.jpg"
+    },
+    "81": {
+      "carModel": "McLaren MCL40",
+      "imagePath": "cars/f1-81-73173cab.jpg",
+      "credit": "Photo : Yu Chu Chin, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:McLaren_MCL40_of_Oscar_Piastri_(028A8060).jpg"
+    },
+    "87": {
+      "carModel": "Haas VF-26",
+      "imagePath": "cars/f1-87-2c64babb.jpg",
+      "credit": "Photo : Der Alf, CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:F1_2026,_TGR_Haas_F1_Team,_Haas_VF-26,_Oliver_Bearman,_Spa_Francorchamps_(55425959105).jpg"
+    }
+  },
+  "wec": {
+    "7": {
+      "carModel": "Toyota TR010 Hybrid",
+      "imagePath": "cars/wec-7-a49f3ba6.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._7_Toyota_TR010_Hybrid.jpg"
+    },
+    "8": {
+      "carModel": "Toyota TR010 Hybrid",
+      "imagePath": "cars/wec-8-1b4531fd.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._8_Toyota_TR010_Hybrid.jpg"
+    },
+    "10": {
+      "carModel": "McLaren 720S GT3 Evo",
+      "imagePath": "cars/wec-10-9b7aac4d.jpg",
+      "credit": "Photo : MarcelX42, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:2026_6_Hours_of_Spa-Francorchamps_Garage_59_McLaren_720S_LMGT3_Evo_No.10_(DSC08476).jpg"
+    },
+    "12": {
+      "carModel": "Cadillac V-Series.R",
+      "imagePath": "cars/wec-12-b5186e04.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._12_Cadillac_V-Series.R.jpg"
+    },
+    "15": {
+      "carModel": "BMW M Hybrid V8",
+      "imagePath": "cars/wec-15-8d80969b.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._15_BMW_M_Hybrid_V8.jpg"
+    },
+    "17": {
+      "carModel": "Genesis GMR-001",
+      "imagePath": "cars/wec-17-d538bee9.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._17_Genesis_GMR-001-Hypercar.jpg"
+    },
+    "19": {
+      "carModel": "Genesis GMR-001",
+      "imagePath": "cars/wec-19-b7053c53.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._19_Genesis_GMR-001-Hypercar.jpg"
+    },
+    "20": {
+      "carModel": "BMW M Hybrid V8",
+      "imagePath": "cars/wec-20-420f510a.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._20_BMW_M_Hybrid_V8.jpg"
+    },
+    "21": {
+      "carModel": "Ferrari 296 GT3 Evo",
+      "imagePath": "cars/wec-21-148d7b2c.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_LMGT3_No._21_Ferrari_296_GT3_Evo_Vista_AF_Corse.jpg"
+    },
+    "23": {
+      "carModel": "Aston Martin Vantage AMR GT3 Evo",
+      "imagePath": "cars/wec-23-b63ccf9e.jpg",
+      "credit": "Photo : MarcelX42, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:2026_6_Hours_of_Spa-Francorchamps_Heart_of_Racing_Team_Aston_Martin_Vantage_AMR_LMGT3_No.23_(DSC2721).jpg"
+    },
+    "27": {
+      "carModel": "Aston Martin Vantage AMR GT3 Evo",
+      "imagePath": "cars/wec-27-a68a4fbe.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_LMGT3_No._27_Aston_Martin_Vantage_AMR_LMGT3_HEART_OF_RACING_TEAM.jpg"
+    },
+    "32": {
+      "carModel": "BMW M4 GT3 Evo",
+      "imagePath": "cars/wec-32-1ffffea1.jpg",
+      "credit": "Photo : Thomas Vogt from Paderborn, Deutschland, CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:BMW_M4_GT3_EVO,_DTM_(55054121600).jpg"
+    },
+    "33": {
+      "carModel": "Chevrolet Corvette Z06 GT3.R",
+      "imagePath": "cars/wec-33-69052b54.jpg",
+      "credit": "Photo : MarcelX42, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:2026_6_Hours_of_Spa-Francorchamps_TF_Sport_Chevrolet_Corvette_Z06_LMGT3.R_No.33_(DSC06746).jpg"
+    },
+    "34": {
+      "carModel": "Chevrolet Corvette Z06 GT3.R",
+      "imagePath": "cars/wec-34-61c9c1be.jpg",
+      "credit": "Photo : MarcelX42, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:2026_6_Hours_of_Spa-Francorchamps_Racing_Team_Turkey_by_TF_Chevrolet_Corvette_Z06_LMGT3.R_No.34_(DSC08905).jpg"
+    },
+    "35": {
+      "carModel": "Alpine A424",
+      "imagePath": "cars/wec-35-9020ceb8.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._35_Alpine_A424.jpg"
+    },
+    "36": {
+      "carModel": "Alpine A424",
+      "imagePath": "cars/wec-36-b3ce9484.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._36_Alpine_A424.jpg"
+    },
+    "38": {
+      "carModel": "Cadillac V-Series.R",
+      "imagePath": "cars/wec-38-a9729ef8.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._38_Cadillac_V-Series.R.jpg"
+    },
+    "50": {
+      "carModel": "Ferrari 499P",
+      "imagePath": "cars/wec-50-5e2ab284.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._50_Ferrari_499P.jpg"
+    },
+    "51": {
+      "carModel": "Ferrari 499P",
+      "imagePath": "cars/wec-51-16fdafd0.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._51_Ferrari_499P.jpg"
+    },
+    "54": {
+      "carModel": "Ferrari 296 GT3 Evo",
+      "imagePath": "cars/wec-54-e6bad2a0.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_LMP2_No._54_Ferrari_296_GT3_Evo_Vista_AF_Corse.jpg"
+    },
+    "58": {
+      "carModel": "McLaren 720S GT3 Evo",
+      "imagePath": "cars/wec-58-d6670bdb.jpg",
+      "credit": "Photo : MarcelX42, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:2026_6_Hours_of_Spa-Francorchamps_Garage_59_McLaren_720S_LMGT3_Evo_No.58_(DSC09014).jpg"
+    },
+    "61": {
+      "carModel": "Mercedes-AMG GT3 Evo",
+      "imagePath": "cars/wec-61-125e8852.jpg",
+      "credit": "Photo : MarcelX42, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:2026_6_Hours_of_Spa-Francorchamps_Iron_Lynx_Mercedes-AMG_LMGT3_No.61_(DSC09619).jpg"
+    },
+    "69": {
+      "carModel": "BMW M4 GT3 Evo",
+      "imagePath": "cars/wec-69-1ffffea1.jpg",
+      "credit": "Photo : Thomas Vogt from Paderborn, Deutschland, CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:BMW_M4_GT3_EVO,_DTM_(55054121600).jpg"
+    },
+    "77": {
+      "carModel": "Ford Mustang GT3 Evo",
+      "imagePath": "cars/wec-77-c637aa56.jpg",
+      "credit": "Photo : MarcelX42, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:2024_6_Hours_of_Spa-Francorchamps_Proton_Competition_Ford_Mustang_GT3_No.77_(DSC03642).jpg"
+    },
+    "78": {
+      "carModel": "Lexus RC F GT3",
+      "imagePath": "cars/wec-78-85ebf6f9.jpg",
+      "credit": "Photo : MarcelX42, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:2024_6_Hours_of_Spa-Francorchamps_Akkodis_ASP_Team_Lexus_RC_F_GT3_No.78_(DSC02360).jpg"
+    },
+    "79": {
+      "carModel": "Mercedes-AMG GT3 Evo",
+      "imagePath": "cars/wec-79-dd3a1589.jpg",
+      "credit": "Photo : MarcelX42, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:2026_6_Hours_of_Spa-Francorchamps_Iron_Lynx_Mercedes-AMG_LMGT3_No.79_(DSC09418).jpg"
+    },
+    "83": {
+      "carModel": "Ferrari 499P",
+      "imagePath": "cars/wec-83-4f94bc1a.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._83_Ferrari_499P.jpg"
+    },
+    "87": {
+      "carModel": "Lexus RC F GT3",
+      "imagePath": "cars/wec-87-49dbce6d.jpg",
+      "credit": "Photo : MarcelX42, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:2024_6_Hours_of_Spa-Francorchamps_Akkodis_ASP_Team_Lexus_RC_F_GT3_No.87_(DSC05246).jpg"
+    },
+    "88": {
+      "carModel": "Ford Mustang GT3 Evo",
+      "imagePath": "cars/wec-88-c326a2e2.jpg",
+      "credit": "Photo : MarcelX42, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:2024_6_Hours_of_Spa-Francorchamps_Proton_Competition_Ford_Mustang_GT3_No.88_(DSC03747).jpg"
+    },
+    "91": {
+      "carModel": "Porsche 911 GT3 R (992.2)",
+      "imagePath": "cars/wec-91-f5552d98.jpg",
+      "credit": "Photo : MarcelX42, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:2026_6_Hours_of_Spa-Francorchamps_Manthey_DK_Engineering_Porsche_911_GT3_R_LMGT3_No.91_(DSC08042).jpg"
+    },
+    "92": {
+      "carModel": "Porsche 911 GT3 R (992.2)",
+      "imagePath": "cars/wec-92-0178c59d.jpg",
+      "credit": "Photo : MarcelX42, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:2026_6_Hours_of_Spa-Francorchamps_The_Bend_Manthey_Porsche_911_GT3_R_LMGT3_No.92_(DSC07734).jpg"
+    },
+    "93": {
+      "carModel": "Peugeot 9X8",
+      "imagePath": "cars/wec-93-acbdbeee.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._93_Peugeot_9X8.jpg"
+    },
+    "94": {
+      "carModel": "Peugeot 9X8",
+      "imagePath": "cars/wec-94-db2a0c23.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._94_Peugeot_9X8.jpg"
+    },
+    "007": {
+      "carModel": "Aston Martin Valkyrie",
+      "imagePath": "cars/wec-007-83a6a94e.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._007_Aston_Martin_Valkyrie.jpg"
+    },
+    "009": {
+      "carModel": "Aston Martin Valkyrie",
+      "imagePath": "cars/wec-009-9c7bc367.jpg",
+      "credit": "Photo : T GOUREAU, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:24_Heures_du_Mans_2026_Hypercar_No._009_Aston_Martin_Valkyrie.jpg"
+    }
+  }
+}

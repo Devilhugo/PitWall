@@ -1,0 +1,824 @@
+openapi: 3.0.3
+info:
+  title: PitWall API
+  version: 0.1.0
+  description: |
+    API REST de PitWall, application compagnon F1 et WEC avec ligues de pronostics.
+
+    **Authentification** : `POST /auth/login` renvoie un `accessToken` (JWT, 15 min) et un
+    `refreshToken` (7 jours, usage unique). Envoyez l'access token dans l'en-tête
+    `Authorization: Bearer <token>`, et appelez `POST /auth/refresh` quand il expire.
+
+    **Erreurs** : toutes les erreurs ont le format `{ "error": { "code": "...", "message": "..." } }`.
+
+    **Données** : la F1 est importée depuis l'API publique Jolpica-F1 (couleurs d'écurie : OpenF1).
+    Le WEC n'ayant pas d'API publique, ses données viennent de fiawec.com et Wikipedia, puis sont
+    complétées par les routes d'administration (saisie des résultats, équipages…).
+    Le serveur se réactualise seul : après chaque course (dès que les sources publient les résultats)
+    et une fois par jour (horaires modifiés). Historique : table `import_runs`.
+
+    **Photos** : chaque voiture a une photo sous licence libre (Wikimedia Commons), servie hors API
+    à l'adresse `/media/{image_path}` (ex. http://localhost:3000/media/cars/wec-8-1b4531fd.jpg),
+    avec son crédit dans `image_credit` (auteur et licence, à afficher).
+servers:
+  - url: http://localhost:3000/api
+    description: Développement local
+tags:
+  - name: Auth
+  - name: Synchronisation
+  - name: Courses
+  - name: Classements
+  - name: Ligues
+  - name: Pronostics
+  - name: Administration
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    Series:
+      name: series
+      in: path
+      required: true
+      schema: { type: string, enum: [f1, wec] }
+  responses:
+    Error:
+      description: Erreur
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NoContent:
+      description: Succès, aucun contenu
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: TOKEN_EXPIRED }
+            message: { type: string, example: Token expiré }
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        email: { type: string, format: email }
+        username: { type: string }
+        role: { type: string, enum: [user, admin] }
+        created_at: { type: string, format: date-time }
+    AuthResponse:
+      type: object
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        accessToken: { type: string }
+        refreshToken: { type: string }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    Session:
+      type: object
+      properties:
+        id: { type: integer }
+        race_id: { type: integer }
+        type: { type: string, enum: [PRACTICE, SPRINT_QUALIFYING, SPRINT, QUALIFYING, HYPERPOLE, RACE] }
+        start_at: { type: string, format: date-time }
+    Race:
+      type: object
+      properties:
+        id: { type: integer }
+        season_id: { type: integer }
+        round: { type: integer }
+        name: { type: string }
+        circuit: { type: string }
+        country: { type: string }
+        start_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    RaceWithSessions:
+      allOf:
+        - $ref: '#/components/schemas/Race'
+        - type: object
+          properties:
+            series: { type: string, enum: [f1, wec] }
+            year: { type: integer }
+            sessions:
+              type: array
+              items: { $ref: '#/components/schemas/Session' }
+    Entry:
+      type: object
+      description: Voiture engagée sur une saison (1 pilote en F1, un équipage en WEC).
+      properties:
+        id: { type: integer }
+        season_id: { type: integer }
+        team_id: { type: integer }
+        category_id: { type: integer, nullable: true }
+        car_number: { type: string }
+        car_model: { type: string, nullable: true, example: Toyota TR010 Hybrid }
+        image_path: { type: string, nullable: true, example: cars/wec-8-1b4531fd.jpg, description: 'Photo libre, servie sous /media/{image_path}' }
+        image_credit: { type: string, nullable: true, example: 'Photo : T GOUREAU, CC BY-SA 4.0' }
+        image_source: { type: string, nullable: true, description: Page Wikimedia Commons du fichier (auteur, licence complète) }
+        driver_ids: { type: array, items: { type: integer } }
+        crew:
+          type: array
+          description: Équipage, avec les manches disputées par chaque pilote (null = toute la saison).
+          items:
+            type: object
+            properties:
+              driver_id: { type: integer }
+              rounds: { type: array, nullable: true, items: { type: integer }, example: [3] }
+    Team:
+      type: object
+      properties:
+        id: { type: integer }
+        series_id: { type: integer }
+        ref: { type: string, nullable: true, description: Identifiant dans la source importée }
+        name: { type: string }
+        color: { type: string, example: '#FF8000', description: Couleur d'équipe (les logos ne sont pas utilisés) }
+        nationality: { type: string, nullable: true }
+    Driver:
+      type: object
+      properties:
+        id: { type: integer }
+        ref: { type: string, nullable: true }
+        first_name: { type: string }
+        last_name: { type: string }
+        code: { type: string, nullable: true, example: NOR }
+        nationality: { type: string, nullable: true, example: Royaume-Uni }
+        birth_date: { type: string, format: date, nullable: true }
+    CrewMember:
+      type: object
+      required: [driverId]
+      properties:
+        driverId: { type: integer }
+        rounds: { type: array, items: { type: integer }, description: 'Manches disputées (absent = toute la saison)' }
+    ImportSummary:
+      type: object
+      properties:
+        series: { type: string }
+        year: { type: integer }
+        races: { type: integer }
+        teams: { type: integer }
+        drivers: { type: integer }
+        results: { type: integer }
+        predictionsScored: { type: integer }
+    Result:
+      type: object
+      properties:
+        entry_id: { type: integer }
+        position: { type: integer, nullable: true }
+        class_position: { type: integer, nullable: true }
+        points: { type: number }
+        status: { type: string }
+        car_number: { type: string }
+        team: { type: string }
+        color: { type: string, example: '#FF8000' }
+        category: { type: string, nullable: true }
+        drivers:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              first_name: { type: string }
+              last_name: { type: string }
+              code: { type: string }
+    SyncResponse:
+      type: object
+      properties:
+        serverTime: { type: string, format: date-time, description: 'À renvoyer comme `since` à la prochaine synchro' }
+        full: { type: boolean, description: 'true si synchro complète (pas de `since`, ou base réinitialisée)' }
+        reset: { type: boolean, description: 'true si la base a été réinitialisée depuis `since` : le client doit vider son cache avant d''appliquer les données' }
+        data:
+          type: object
+          description: Lignes créées ou modifiées depuis `since`, par table.
+          properties:
+            series: { type: array, items: { type: object } }
+            seasons: { type: array, items: { type: object } }
+            categories: { type: array, items: { type: object } }
+            teams: { type: array, items: { type: object } }
+            drivers: { type: array, items: { type: object } }
+            entries: { type: array, items: { $ref: '#/components/schemas/Entry' } }
+            races: { type: array, items: { $ref: '#/components/schemas/Race' } }
+            sessions: { type: array, items: { $ref: '#/components/schemas/Session' } }
+            results: { type: array, items: { type: object } }
+        deleted:
+          type: object
+          description: Identifiants supprimés depuis `since`, par table.
+          additionalProperties: { type: array, items: { type: integer } }
+          example: { races: [12], results: [140, 141] }
+    Standings:
+      type: object
+      properties:
+        series: { type: string }
+        year: { type: integer }
+        type: { type: string, enum: [drivers, teams] }
+        grouping:
+          type: string
+          enum: [single, crew]
+          description: |
+            crew (WEC, pilotes) : comme sur fiawec.com, les pilotes d'une même voiture au bilan identique
+            sont regroupés en une ligne d'équipage. Un pilote absent d'une manche garde sa propre ligne.
+        rounds:
+          type: array
+          description: Manches de la saison, pour les colonnes de points par manche.
+          items:
+            type: object
+            properties:
+              round: { type: integer }
+              name: { type: string, example: 6 Hours of Imola }
+        groups:
+          type: array
+          items:
+            type: object
+            properties:
+              category: { type: string, example: OVERALL, description: 'OVERALL en F1, code de catégorie en WEC' }
+              standings:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    rank: { type: integer }
+                    id: { type: integer, description: 'Pilote ou équipe (premier pilote pour un équipage)' }
+                    name: { type: string, example: 'Sébastien Buemi, Brendon Hartley, Ryō Hirakawa' }
+                    drivers:
+                      type: array
+                      description: Pilotes de l'équipage (grouping = crew uniquement)
+                      items: { type: object, properties: { id: { type: integer }, name: { type: string } } }
+                    car_number: { type: string, example: '8', description: 'Numéro(s) de voiture, séparés par des virgules' }
+                    team: { type: string }
+                    color: { type: string, example: '#EB0A1E' }
+                    points: { type: number }
+                    wins: { type: integer, description: 'Départage : victoires, puis 2es places, etc. (countback FIA)' }
+                    round_points:
+                      type: object
+                      description: Points par manche (clé = numéro de manche), course + sprint
+                      additionalProperties: { type: number }
+                      example: { '1': 25, '2': 1, '3': 30 }
+    League:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        code: { type: string, example: K7MQ2X, description: Code d'invitation }
+        series: { type: string, enum: [f1, wec] }
+        is_owner: { type: boolean }
+        member_count: { type: integer }
+    LeagueRanking:
+      type: object
+      properties:
+        league: { $ref: '#/components/schemas/League' }
+        ranking:
+          type: array
+          items:
+            type: object
+            properties:
+              rank: { type: integer }
+              user_id: { type: integer }
+              username: { type: string }
+              points: { type: integer }
+              scored_predictions: { type: integer }
+    PredictionPicks:
+      type: object
+      required: [p1EntryId, p2EntryId, p3EntryId]
+      properties:
+        p1EntryId: { type: integer }
+        p2EntryId: { type: integer }
+        p3EntryId: { type: integer }
+        poleEntryId: { type: integer, nullable: true }
+        classWinnerEntryId:
+          type: integer
+          nullable: true
+          description: 'WEC uniquement : vainqueur pronostiqué de la catégorie LMGT3. En WEC, podium et pole se pronostiquent en Hypercar.'
+    Prediction:
+      type: object
+      properties:
+        id: { type: integer }
+        user_id: { type: integer }
+        league_id: { type: integer }
+        race_id: { type: integer }
+        p1_entry_id: { type: integer }
+        p2_entry_id: { type: integer }
+        p3_entry_id: { type: integer }
+        pole_entry_id: { type: integer, nullable: true }
+        class_winner_entry_id: { type: integer, nullable: true }
+        score: { type: integer, nullable: true, description: 'NULL tant que la course n''a pas de résultats. Barème : 10 / 3 / pole 5 / catégorie 5' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Créer un compte
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, username, password]
+              properties:
+                email: { type: string, format: email }
+                username: { type: string }
+                password: { type: string, minLength: 8 }
+      responses:
+        '201': { description: Compte créé, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Se connecter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { description: Connecté, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { description: Trop de tentatives }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Renouveler les jetons (rotation du refresh token)
+      description: L'ancien refresh token est révoqué. Réutiliser un refresh token révoqué révoque toutes les sessions de l'utilisateur.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RefreshRequest' } } }
+      responses:
+        '200': { description: Nouveaux jetons, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Se déconnecter (révoque le refresh token)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RefreshRequest' } } }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Utilisateur connecté
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Profil, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /sync:
+    get:
+      tags: [Synchronisation]
+      summary: Changements depuis la dernière synchronisation (appelé au Splash Screen)
+      parameters:
+        - name: since
+          in: query
+          required: false
+          description: Valeur `serverTime` reçue lors de la synchro précédente. Absent = synchro complète.
+          schema: { type: string, format: date-time }
+      responses:
+        '200': { description: Changements, content: { application/json: { schema: { $ref: '#/components/schemas/SyncResponse' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+
+  /races:
+    get:
+      tags: [Courses]
+      summary: Calendrier
+      parameters:
+        - { name: series, in: query, schema: { type: string, enum: [f1, wec] } }
+        - { name: year, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: Courses triées par date, avec leurs sessions
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/RaceWithSessions' } } } }
+    post:
+      tags: [Administration]
+      summary: Créer une course et ses sessions
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seasonId, round, name, startAt]
+              properties:
+                seasonId: { type: integer }
+                round: { type: integer }
+                name: { type: string }
+                circuit: { type: string }
+                country: { type: string }
+                startAt: { type: string, format: date-time }
+                sessions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type: { type: string, enum: [PRACTICE, SPRINT_QUALIFYING, SPRINT, QUALIFYING, HYPERPOLE, RACE] }
+                      startAt: { type: string, format: date-time }
+      responses:
+        '201': { description: Course créée, content: { application/json: { schema: { $ref: '#/components/schemas/Race' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /races/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      tags: [Administration]
+      summary: Modifier une course (champs partiels)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                round: { type: integer }
+                name: { type: string }
+                circuit: { type: string }
+                country: { type: string }
+                startAt: { type: string, format: date-time }
+      responses:
+        '200': { description: Course modifiée, content: { application/json: { schema: { $ref: '#/components/schemas/Race' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Administration]
+      summary: Supprimer une course (et ses sessions/résultats)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '404': { $ref: '#/components/responses/Error' }
+  /races/{id}/results:
+    get:
+      tags: [Courses]
+      summary: Résultats d'une session de la course
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - { name: session, in: query, schema: { type: string, default: RACE } }
+      responses:
+        '200': { description: Résultats, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Result' } } } } }
+  /sessions/{id}/results:
+    put:
+      tags: [Administration]
+      summary: Remplacer les résultats d'une session
+      description: Recalcule automatiquement le score des pronostics si la session est une course ou des qualifications.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [results]
+              properties:
+                results:
+                  type: array
+                  items:
+                    type: object
+                    required: [entryId]
+                    properties:
+                      entryId: { type: integer }
+                      position: { type: integer }
+                      classPosition: { type: integer }
+                      points: { type: number }
+                      status: { type: string, default: FINISHED }
+      responses:
+        '200':
+          description: Résultats enregistrés
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  inserted: { type: integer }
+                  predictionsScored: { type: integer }
+
+  /teams:
+    post:
+      tags: [Administration]
+      summary: Créer une équipe
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [series, name]
+              properties:
+                series: { type: string, enum: [f1, wec] }
+                name: { type: string }
+                color: { type: string, example: '#00665E' }
+                nationality: { type: string }
+      responses:
+        '201': { description: Équipe créée, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+  /teams/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      tags: [Administration]
+      summary: Modifier une équipe (champs partiels)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                color: { type: string }
+                nationality: { type: string }
+      responses:
+        '200': { description: Équipe modifiée, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Administration]
+      summary: Supprimer une équipe
+      description: Refusé (409) si des voitures sont encore engagées sous cette équipe.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /drivers:
+    post:
+      tags: [Administration]
+      summary: Créer un pilote
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [firstName, lastName]
+              properties:
+                firstName: { type: string }
+                lastName: { type: string }
+                code: { type: string, maxLength: 3 }
+                nationality: { type: string }
+                birthDate: { type: string, format: date }
+      responses:
+        '201': { description: Pilote créé, content: { application/json: { schema: { $ref: '#/components/schemas/Driver' } } } }
+  /drivers/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      tags: [Administration]
+      summary: Modifier un pilote (champs partiels)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                firstName: { type: string }
+                lastName: { type: string }
+                code: { type: string }
+                nationality: { type: string }
+                birthDate: { type: string, format: date }
+      responses:
+        '200': { description: Pilote modifié, content: { application/json: { schema: { $ref: '#/components/schemas/Driver' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Administration]
+      summary: Supprimer un pilote
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '404': { $ref: '#/components/responses/Error' }
+  /entries:
+    post:
+      tags: [Administration]
+      summary: Engager une voiture et son équipage
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seasonId, teamId, carNumber, drivers]
+              properties:
+                seasonId: { type: integer }
+                teamId: { type: integer }
+                categoryId: { type: integer, nullable: true, description: 'Hypercar / LMGT3 en WEC, absent en F1' }
+                carNumber: { type: string, example: '8' }
+                carModel: { type: string }
+                drivers: { type: array, items: { $ref: '#/components/schemas/CrewMember' } }
+      responses:
+        '201': { description: Voiture engagée, content: { application/json: { schema: { $ref: '#/components/schemas/Entry' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+  /entries/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      tags: [Administration]
+      summary: Modifier une voiture engagée (champs partiels)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                teamId: { type: integer }
+                categoryId: { type: integer }
+                carNumber: { type: string }
+                carModel: { type: string }
+      responses:
+        '200': { description: Voiture modifiée, content: { application/json: { schema: { $ref: '#/components/schemas/Entry' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Administration]
+      summary: Retirer une voiture
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /entries/{id}/drivers:
+    put:
+      tags: [Administration]
+      summary: Remplacer l'équipage d'une voiture
+      description: 'Exemple WEC : ajouter un 3e pilote pour les seules 24 Heures du Mans (rounds: [3]).'
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [drivers]
+              properties:
+                drivers: { type: array, items: { $ref: '#/components/schemas/CrewMember' } }
+      responses:
+        '200': { description: Équipage enregistré }
+        '404': { $ref: '#/components/responses/Error' }
+  /admin/import/{series}:
+    post:
+      tags: [Administration]
+      summary: Relancer l'import des données réelles d'une saison
+      description: |
+        F1 : interroge Jolpica-F1 et OpenF1.
+        WEC : relit db/data/wec-<année>.json, ou le régénère d'abord depuis fiawec.com et Wikipedia avec `fetch: true`.
+        Import idempotent : les pronostics sont conservés puis recalculés. (Le serveur le fait aussi automatiquement après chaque course.)
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/Series' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                year: { type: integer, example: 2026 }
+                fetch: { type: boolean, default: false, description: 'WEC : retélécharger les sources avant l''import' }
+      responses:
+        '200': { description: Import terminé, content: { application/json: { schema: { $ref: '#/components/schemas/ImportSummary' } } } }
+        '502': { $ref: '#/components/responses/Error' }
+
+  /standings/{series}:
+    get:
+      tags: [Classements]
+      summary: Classement du championnat
+      parameters:
+        - $ref: '#/components/parameters/Series'
+        - { name: year, in: query, schema: { type: integer } }
+        - { name: type, in: query, schema: { type: string, enum: [drivers, teams], default: drivers } }
+      responses:
+        '200': { description: Classement, content: { application/json: { schema: { $ref: '#/components/schemas/Standings' } } } }
+
+  /leagues:
+    get:
+      tags: [Ligues]
+      summary: Mes ligues
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Ligues, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/League' } } } } }
+    post:
+      tags: [Ligues]
+      summary: Créer une ligue (le créateur en devient membre)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, series]
+              properties:
+                name: { type: string }
+                series: { type: string, enum: [f1, wec] }
+      responses:
+        '201': { description: Ligue créée, content: { application/json: { schema: { $ref: '#/components/schemas/League' } } } }
+  /leagues/join:
+    post:
+      tags: [Ligues]
+      summary: Rejoindre une ligue avec son code
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, example: K7MQ2X }
+      responses:
+        '200': { description: Ligue rejointe }
+        '404': { $ref: '#/components/responses/Error' }
+  /leagues/{id}/members/me:
+    delete:
+      tags: [Ligues]
+      summary: Quitter une ligue
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+  /leagues/{id}/ranking:
+    get:
+      tags: [Ligues]
+      summary: Classement des membres de la ligue
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Classement, content: { application/json: { schema: { $ref: '#/components/schemas/LeagueRanking' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /predictions:
+    get:
+      tags: [Pronostics]
+      summary: Mes pronostics
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: leagueId, in: query, schema: { type: integer } }
+        - { name: raceId, in: query, schema: { type: integer } }
+      responses:
+        '200': { description: Pronostics, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Prediction' } } } } }
+    post:
+      tags: [Pronostics]
+      summary: Créer ou remplacer mon pronostic (idempotent)
+      description: |
+        Upsert sur (utilisateur, ligue, course) : renvoyer plusieurs fois le même pronostic est sans risque,
+        ce qui permet au mobile de rejouer sa file d'attente hors ligne.
+        Refusé (409 DEADLINE_PASSED) après le début des qualifications.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [leagueId, raceId]
+                  properties:
+                    leagueId: { type: integer }
+                    raceId: { type: integer }
+                - $ref: '#/components/schemas/PredictionPicks'
+      responses:
+        '201': { description: Pronostic créé, content: { application/json: { schema: { $ref: '#/components/schemas/Prediction' } } } }
+        '200': { description: Pronostic remplacé, content: { application/json: { schema: { $ref: '#/components/schemas/Prediction' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /predictions/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      tags: [Pronostics]
+      summary: Modifier mon pronostic
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PredictionPicks' } } }
+      responses:
+        '200': { description: Modifié, content: { application/json: { schema: { $ref: '#/components/schemas/Prediction' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Pronostics]
+      summary: Supprimer mon pronostic (avant la deadline)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }

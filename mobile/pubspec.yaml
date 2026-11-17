@@ -1,0 +1,28 @@
+name: pitwall
+description: PitWall — application compagnon F1 et WEC avec ligues de pronostics.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1      # gestion d'état et injection de dépendances
+  dio: ^5.7.0                   # client HTTP + intercepteurs (JWT)
+  hive: ^2.2.3                  # base de données locale clé/valeur (cache hors ligne)
+  hive_flutter: ^1.1.0
+  flutter_secure_storage: ^9.2.2 # stockage chiffré des jetons (Keystore / Keychain)
+  intl: ^0.19.0                 # formatage des dates
+  flutter_local_notifications: ^22.3.3 # rappels locaux avant les sessions
+  timezone: ^0.11.2             # dates "zonées" exigées par les notifications programmées
+  path_provider: ^2.1.6         # dossier de l'app pour garder les photos de voitures hors ligne
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true

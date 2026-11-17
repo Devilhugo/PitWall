@@ -1,0 +1,30 @@
+{
+  "name": "pitwall-api",
+  "version": "0.1.0",
+  "description": "API REST de PitWall (F1 + WEC) — Express, PostgreSQL, JWT, Swagger",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "db:init": "node scripts/init-db.js",
+    "fetch:wec": "node scripts/fetch-wec.js",
+    "import:f1": "node scripts/import.js f1",
+    "import:wec": "node scripts/import.js wec",
+    "import:all": "node scripts/import.js all",
+    "db:setup": "npm run db:init && npm run import:all",
+    "test": "node --test",
+    "fetch:images": "node scripts/fetch-car-images.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.4.1",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.1",
+    "swagger-ui-express": "^5.0.1",
+    "yaml": "^2.6.1"
+  }
+}
