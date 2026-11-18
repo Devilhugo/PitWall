@@ -95,6 +95,6 @@ En développement l'API est en HTTP : `android:usesCleartextTraffic="true"` est 
 
 ## Pistes pour la suite
 
-- Notifications : choisir les championnats / favoris à suivre.
-- Tests d'intégration de l'API (base de test jetable).
+- Synchro automatique des données au lancement de l'appli.
+- Trouver une alternative pour importer les données du WEC.
 - Live timing pendant les sessions via OpenF1 (à n'activer qu'à la demande, pour la batterie).
