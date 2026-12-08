@@ -1,19 +1,25 @@
+// local_cache.dart — la base de données du téléphone (Hive), pour fonctionner hors connexion.
+//
+// Hive range les données dans des "boîtes" (box), un peu comme des dictionnaires clé → valeur
+// enregistrés sur le disque. Ici, toutes les valeurs sont des textes JSON.
+//
+// Les boîtes utilisées :
+//  - une boîte par table synchronisée avec le serveur (races, sessions, results…) :
+//      clé = id de la ligne, valeur = la ligne en JSON ;
+//  - 'meta'                : date de la dernière synchronisation ;
+//  - 'http_cache'          : dernières réponses de certaines routes (classements, ligues…) ;
+//  - 'pending_predictions' : pronostics saisis hors connexion, en attente d'envoi ;
+//  - 'favorites'           : pilotes et équipes favoris (restent sur le téléphone, jamais envoyés).
+
 import 'dart:convert';
 
 import 'package:hive_flutter/hive_flutter.dart';
 
-/// Base de données locale (Hive) servant de cache hors ligne.
-///
-/// Organisation :
-///  - une "box" par collection synchronisée (races, sessions, results…),
-///    chaque ligne étant stockée en JSON sous la clé de son id ;
-///  - `meta` : date de la dernière synchronisation ;
-///  - `http_cache` : réponses complètes d'endpoints (classements, ligues…) ;
-///  - `pending_predictions` : file d'attente des pronostics saisis hors ligne ;
-///  - `favorites` : pilotes et équipes favoris (propres au téléphone, jamais envoyés au serveur).
 class LocalCache {
+  // Constructeur privé : on passe obligatoirement par LocalCache.open().
   LocalCache._();
 
+  /// Tables reçues du serveur par la synchronisation (GET /sync).
   static const collections = [
     'series', 'seasons', 'categories', 'teams', 'drivers', 'entries', 'races', 'sessions', 'results',
   ];
@@ -22,10 +28,11 @@ class LocalCache {
   static const _pendingBox = 'pending_predictions';
   static const _favoritesBox = 'favorites';
 
-  /// Ouvre toutes les boxes au démarrage (avant le premier écran).
+  /// Ouvre toutes les boîtes. Appelé une fois au démarrage, dans main().
   static Future<LocalCache> open() async {
     await Hive.initFlutter();
-    for (final name in [...collections, _metaBox, _httpBox, _pendingBox, _favoritesBox]) {
+    final allBoxes = [...collections, _metaBox, _httpBox, _pendingBox, _favoritesBox];
+    for (final name in allBoxes) {
       await Hive.openBox<String>(name);
     }
     return LocalCache._();
@@ -33,75 +40,119 @@ class LocalCache {
 
   Box<String> _box(String name) => Hive.box<String>(name);
 
-  // ---------- Collections synchronisées ----------
+  // ---------------------------------------------------------------------------
+  // Tables synchronisées
+  // ---------------------------------------------------------------------------
 
-  /// Insère ou remplace des lignes (opération idempotente).
-  Future<void> upsertAll(String collection, List<dynamic> rows) => _box(collection).putAll({
-        for (final row in rows) (row as Map)['id'].toString(): jsonEncode(row),
-      });
+  /// Ajoute ou remplace des lignes (une ligne déjà présente avec le même id est écrasée).
+  Future<void> upsertAll(String collection, List<dynamic> rows) {
+    final values = <String, String>{};
+    for (final row in rows) {
+      final id = (row as Map)['id'].toString();
+      values[id] = jsonEncode(row);
+    }
+    return _box(collection).putAll(values);
+  }
 
-  /// Vide toutes les collections synchronisées (resynchro complète demandée par le serveur).
+  /// Vide toutes les tables synchronisées (quand le serveur demande une resynchronisation complète).
   Future<void> clearCollections() async {
     for (final name in collections) {
       await _box(name).clear();
     }
   }
 
-  Future<void> deleteIds(String collection, List<dynamic> ids) =>
-      _box(collection).deleteAll(ids.map((id) => id.toString()));
+  /// Supprime des lignes par leur id.
+  Future<void> deleteIds(String collection, List<dynamic> ids) {
+    final keys = ids.map((id) => id.toString());
+    return _box(collection).deleteAll(keys);
+  }
 
-  List<Map<String, dynamic>> getAll(String collection) =>
-      _box(collection).values.map((v) => jsonDecode(v) as Map<String, dynamic>).toList();
+  /// Toutes les lignes d'une table, sous forme de Map (colonne → valeur).
+  List<Map<String, dynamic>> getAll(String collection) {
+    final rows = <Map<String, dynamic>>[];
+    for (final json in _box(collection).values) {
+      rows.add(jsonDecode(json) as Map<String, dynamic>);
+    }
+    return rows;
+  }
 
-  /// Index id -> ligne, pour faire des "jointures" en O(n) côté mobile.
-  Map<int, Map<String, dynamic>> indexById(String collection) => {
-        for (final row in getAll(collection)) (row['id'] as int): row,
-      };
+  /// Les lignes d'une table rangées par id : { 12: {...}, 15: {...} }.
+  /// Pratique pour retrouver vite une ligne (ex. l'équipe d'une voiture) sans parcourir toute la liste.
+  Map<int, Map<String, dynamic>> indexById(String collection) {
+    final index = <int, Map<String, dynamic>>{};
+    for (final row in getAll(collection)) {
+      index[row['id'] as int] = row;
+    }
+    return index;
+  }
 
+  /// Vrai si aucune course n'est en cache (première ouverture de l'app).
   bool get isEmpty => _box('races').isEmpty;
 
-  // ---------- Métadonnées de synchronisation ----------
+  // ---------------------------------------------------------------------------
+  // Date de la dernière synchronisation
+  // ---------------------------------------------------------------------------
 
   DateTime? get lastSync {
     final value = _box(_metaBox).get('last_sync');
-    return value == null ? null : DateTime.parse(value);
+    if (value == null) return null;
+    return DateTime.parse(value);
   }
 
-  /// On stocke la chaîne exacte renvoyée par le serveur pour la renvoyer telle quelle.
+  /// La date exacte envoyée par le serveur, gardée telle quelle pour la lui renvoyer.
   String? get lastSyncRaw => _box(_metaBox).get('last_sync');
+
   Future<void> setLastSync(String serverTime) => _box(_metaBox).put('last_sync', serverTime);
 
-  // ---------- Cache de réponses HTTP ----------
+  // ---------------------------------------------------------------------------
+  // Réponses HTTP mémorisées (pour les afficher hors connexion)
+  // ---------------------------------------------------------------------------
 
   Future<void> putResponse(String key, Object? data) => _box(_httpBox).put(key, jsonEncode(data));
 
   dynamic getResponse(String key) {
     final value = _box(_httpBox).get(key);
-    return value == null ? null : jsonDecode(value);
+    if (value == null) return null;
+    return jsonDecode(value);
   }
 
-  // ---------- File d'attente hors ligne ----------
+  // ---------------------------------------------------------------------------
+  // Pronostics en attente d'envoi
+  // ---------------------------------------------------------------------------
 
-  /// La clé (ligue + course) fait qu'un nouveau pronostic hors ligne REMPLACE le précédent :
-  /// on n'envoie que la dernière version au retour du réseau.
-  Future<void> enqueuePending(String key, Map<String, dynamic> body) => _box(_pendingBox).put(key, jsonEncode(body));
+  /// Met un pronostic en attente. La clé est "ligue_course" : si l'utilisateur modifie
+  /// son pronostic hors connexion, la nouvelle version REMPLACE l'ancienne.
+  Future<void> enqueuePending(String key, Map<String, dynamic> body) {
+    return _box(_pendingBox).put(key, jsonEncode(body));
+  }
 
-  Map<String, Map<String, dynamic>> get pending => {
-        for (final key in _box(_pendingBox).keys)
-          (key as String): jsonDecode(_box(_pendingBox).get(key)!) as Map<String, dynamic>,
-      };
+  /// Tous les pronostics en attente : { "3_42": {...}, ... }
+  Map<String, Map<String, dynamic>> get pending {
+    final box = _box(_pendingBox);
+    final result = <String, Map<String, dynamic>>{};
+    for (final key in box.keys) {
+      result[key as String] = jsonDecode(box.get(key)!) as Map<String, dynamic>;
+    }
+    return result;
+  }
 
   Future<void> removePending(String key) => _box(_pendingBox).delete(key);
 
-  // ---------- Favoris ----------
+  // ---------------------------------------------------------------------------
+  // Favoris
+  // ---------------------------------------------------------------------------
 
-  /// Clés de la forme "driver:12" ou "team:3".
+  /// Clés des favoris, de la forme "driver:12" ou "team:3".
   Set<String> get favorites => _box(_favoritesBox).keys.cast<String>().toSet();
 
-  Future<void> setFavorite(String key, {required bool favorite}) =>
-      favorite ? _box(_favoritesBox).put(key, '1') : _box(_favoritesBox).delete(key);
+  Future<void> setFavorite(String key, {required bool favorite}) {
+    if (favorite) {
+      return _box(_favoritesBox).put(key, '1');
+    }
+    return _box(_favoritesBox).delete(key);
+  }
 
-  /// Vide les données liées au compte (déconnexion). Les favoris, propres au téléphone, sont conservés.
+  /// Déconnexion : efface les données liées au compte. Les favoris, eux, restent sur le téléphone.
   Future<void> clearUserData() async {
     await _box(_httpBox).clear();
     await _box(_pendingBox).clear();

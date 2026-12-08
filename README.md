@@ -27,6 +27,8 @@ PitWall/
 └── docs/               notes pour le guide développeur (modèle de données, algorithmes)
 ```
 
+Pour découvrir le code, commencer par [docs/lire-le-code.md](docs/lire-le-code.md) (ordre de lecture et vocabulaire).
+
 ## 1. Lancer le back
 
 Prérequis : Node.js 20+ et PostgreSQL 14+.

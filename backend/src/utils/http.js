@@ -1,29 +1,69 @@
 /**
- * Accès HTTP aux sources publiques (Jolpica, OpenF1, fiawec.com, Wikipedia).
- * Un User-Agent explicite est demandé par Wikimedia ; les erreurs HTTP deviennent des exceptions.
+ * http.js — télécharge des pages ou des données sur Internet (Jolpica, OpenF1, fiawec.com, Wikipedia).
+ *
+ * Particularités :
+ *  - on s'identifie avec un User-Agent (Wikipedia l'exige pour les robots) ;
+ *  - si le site répond "trop de requêtes" (429) ou "indisponible" (503), on attend puis on réessaie ;
+ *  - toute autre erreur HTTP devient une exception.
  */
 const HEADERS = { 'User-Agent': 'PitWall/0.1 (projet étudiant ; données à usage pédagogique)' };
-const TIMEOUT_MS = 30_000;
-const MAX_RETRIES = 4;
+const TIMEOUT_MS = 30_000; // on abandonne une requête au bout de 30 secondes
+const MAX_RETRIES = 4; // nombre maximum de nouvelles tentatives
 
-const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+/** Attend `ms` millisecondes. Exemple : await sleep(1000) attend 1 seconde. */
+function sleep(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
 
 /**
- * GET avec reprise sur "429 Too Many Requests" / 503 : on attend le délai indiqué par Retry-After
- * (sinon 2 s, 4 s, 8 s…) avant de réessayer. Les autres erreurs HTTP sont levées immédiatement.
+ * Fait un GET et renvoie la réponse si elle est correcte (code 2xx).
+ * Sur 429/503, attend le délai demandé par le site (en-tête Retry-After),
+ * sinon 2 s, puis 4 s, puis 8 s… avant de réessayer.
  */
 async function request(url) {
-  for (let attempt = 0; ; attempt += 1) {
+  let attempt = 0;
+  while (true) {
     const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (res.ok) return res;
-    if (![429, 503].includes(res.status) || attempt >= MAX_RETRIES) throw new Error(`${url} → HTTP ${res.status}`);
-    const retryAfter = Number(res.headers.get('retry-after'));
-    await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 2000 * 2 ** attempt);
+    if (res.ok) {
+      return res;
+    }
+
+    const canRetry = res.status === 429 || res.status === 503;
+    if (!canRetry || attempt >= MAX_RETRIES) {
+      throw new Error(`${url} → HTTP ${res.status}`);
+    }
+
+    const retryAfterSeconds = Number(res.headers.get('retry-after'));
+    let waitMs;
+    if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) {
+      waitMs = retryAfterSeconds * 1000;
+    } else {
+      waitMs = 2000 * 2 ** attempt; // 2 s, 4 s, 8 s, 16 s
+    }
+    await sleep(waitMs);
+    attempt += 1;
   }
 }
 
-const getText = async (url) => (await request(url)).text();
-const getJson = async (url) => (await request(url)).json();
-const getBuffer = async (url) => Buffer.from(await (await request(url)).arrayBuffer());
+/** Télécharge une page et renvoie son texte (HTML, wikitexte…). */
+async function getText(url) {
+  const res = await request(url);
+  return res.text();
+}
+
+/** Télécharge du JSON et renvoie l'objet JavaScript correspondant. */
+async function getJson(url) {
+  const res = await request(url);
+  return res.json();
+}
+
+/** Télécharge un fichier binaire (une image par exemple). */
+async function getBuffer(url) {
+  const res = await request(url);
+  const bytes = await res.arrayBuffer();
+  return Buffer.from(bytes);
+}
 
 module.exports = { sleep, getText, getJson, getBuffer };

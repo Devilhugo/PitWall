@@ -1,8 +1,10 @@
 /**
- * Traduction des pays en français pour l'affichage.
- * Les sources ne s'accordent pas : Jolpica donne un nom ou une nationalité en anglais
- * ("United Kingdom", "British"), Wikipedia un code de drapeau ("GBR", "GER" ou "DEU").
- * Chaque ligne liste toutes les variantes connues d'un même pays.
+ * countries.js — traduit un pays en français pour l'affichage.
+ *
+ * Chaque source écrit les pays à sa façon :
+ *  - Jolpica (F1) donne un nom ou une nationalité en anglais : "United Kingdom", "British" ;
+ *  - Wikipedia (WEC) donne un code de drapeau : "GBR", "GER" ou "DEU".
+ * Chaque ligne du tableau ci-dessous contient : [nom français, puis toutes les façons de l'écrire].
  */
 const COUNTRIES = [
   ['Allemagne', 'DEU', 'GER', 'Germany', 'German'],
@@ -46,12 +48,26 @@ const COUNTRIES = [
   ['Turquie', 'TUR', 'Turkey', 'Türkiye', 'Turkish'],
 ];
 
-const BY_ALIAS = new Map(COUNTRIES.flatMap(([fr, ...aliases]) => aliases.map((a) => [a.toLowerCase(), fr])));
+// Dictionnaire "variante en minuscules" -> "nom français", construit une seule fois au chargement.
+// Exemple : "gbr" -> "Royaume-Uni", "british" -> "Royaume-Uni".
+const FRENCH_NAME_BY_ALIAS = new Map();
+for (const [frenchName, ...aliases] of COUNTRIES) {
+  for (const alias of aliases) {
+    FRENCH_NAME_BY_ALIAS.set(alias.toLowerCase(), frenchName);
+  }
+}
 
-/** Nom français du pays, ou la valeur d'origine si elle est inconnue (jamais d'erreur). */
+/**
+ * Nom français du pays. Si le pays est inconnu, renvoie la valeur reçue telle quelle (jamais d'erreur).
+ * Exemple : frenchCountry('British') -> 'Royaume-Uni'
+ */
 function frenchCountry(value) {
   if (!value) return null;
-  return BY_ALIAS.get(String(value).trim().toLowerCase()) ?? value;
+  const key = String(value).trim().toLowerCase();
+  if (FRENCH_NAME_BY_ALIAS.has(key)) {
+    return FRENCH_NAME_BY_ALIAS.get(key);
+  }
+  return value;
 }
 
 module.exports = { frenchCountry };

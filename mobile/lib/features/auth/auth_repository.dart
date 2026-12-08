@@ -1,8 +1,12 @@
+// auth_repository.dart — inscription, connexion et déconnexion.
+//
+// Après une connexion réussie, les deux jetons renvoyés par le serveur sont rangés
+// dans le stockage chiffré (TokenStorage). L'ApiClient les utilise ensuite tout seul.
+
 import '../../core/cache/local_cache.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/token_storage.dart';
 
-/// Inscription, connexion et déconnexion. Les jetons sont stockés dans le stockage sécurisé.
 class AuthRepository {
   AuthRepository(this._api, this._tokens, this._cache);
 
@@ -10,13 +14,17 @@ class AuthRepository {
   final TokenStorage _tokens;
   final LocalCache _cache;
 
-  Future<void> login({required String email, required String password}) =>
-      _authenticate('/auth/login', {'email': email, 'password': password});
+  Future<void> login({required String email, required String password}) {
+    return _authenticate('/auth/login', {'email': email, 'password': password});
+  }
 
-  Future<void> register({required String email, required String username, required String password}) =>
-      _authenticate('/auth/register', {'email': email, 'username': username, 'password': password});
+  Future<void> register({required String email, required String username, required String password}) {
+    return _authenticate('/auth/register', {'email': email, 'username': username, 'password': password});
+  }
 
-  /// Code commun à la connexion et à l'inscription : même réponse { user, accessToken, refreshToken }.
+  /// Partie commune à la connexion et à l'inscription :
+  /// le serveur répond dans les deux cas { user, accessToken, refreshToken }.
+  /// En cas d'erreur (mauvais mot de passe…), Dio lève une DioException que l'écran affiche.
   Future<void> _authenticate(String path, Map<String, String> body) async {
     final res = await _api.dio.post<Map<String, dynamic>>(path, data: body);
     await _tokens.save(
@@ -28,10 +36,13 @@ class AuthRepository {
   Future<void> logout() async {
     final refreshToken = await _tokens.refreshToken;
     if (refreshToken != null) {
-      // Révocation côté serveur "au mieux" : la déconnexion locale a lieu même hors ligne.
+      // On prévient le serveur si possible. Hors connexion, tant pis :
+      // la déconnexion sur le téléphone a lieu quand même.
       try {
         await _api.dio.post<void>('/auth/logout', data: {'refreshToken': refreshToken});
-      } catch (_) {}
+      } catch (_) {
+        // ignoré volontairement
+      }
     }
     await _tokens.clear();
     await _cache.clearUserData();

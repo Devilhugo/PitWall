@@ -1,96 +1,163 @@
 /**
- * Écriture du référentiel sportif (saisons, équipes, pilotes, engagements, courses, résultats).
- * Fonctions partagées par l'import F1 (Jolpica), l'import WEC (fichier JSON) et les routes admin.
+ * catalog.service.js — écrit le "référentiel" sportif en base :
+ * saisons, équipes, pilotes, engagements (voitures), courses, sessions et résultats.
  *
- * Toutes les écritures sont des upserts sur une clé stable (ref, numéro de voiture, manche…) :
- * un import peut être relancé autant de fois que nécessaire. Les identifiants ne changent pas,
- * donc les pronostics existants restent valides.
+ * Ces fonctions sont partagées par l'import F1, l'import WEC et les routes admin.
+ *
+ * Toutes utilisent un "upsert" (insérer ou mettre à jour) sur une clé stable
+ * (référence, numéro de voiture, numéro de manche…). Conséquences :
+ *  - on peut relancer un import autant de fois qu'on veut, sans créer de doublons ;
+ *  - les identifiants (id) ne changent pas, donc les pronostics existants restent valides.
  */
 const { upsert } = require('../utils/sql');
 
+/** id d'un championnat à partir de son code ('f1' ou 'wec'). */
 async function seriesId(db, code) {
-  const { rows: [series] } = await db.query('SELECT id FROM series WHERE code = $1', [code]);
-  if (!series) throw new Error(`Championnat inconnu : ${code} (lancer npm run db:init)`);
-  return series.id;
+  const result = await db.query('SELECT id FROM series WHERE code = $1', [code]);
+  if (result.rows.length === 0) {
+    throw new Error(`Championnat inconnu : ${code} (lancer npm run db:init)`);
+  }
+  return result.rows[0].id;
 }
 
+/** Crée la saison si besoin et renvoie son id. */
 async function ensureSeason(db, seriesCode, year) {
-  const series = await seriesId(db, seriesCode);
-  return upsert(db, 'seasons', { series_id: series, year }, ['series_id', 'year']);
+  const id = await seriesId(db, seriesCode);
+  return upsert(db, 'seasons', { series_id: id, year }, ['series_id', 'year']);
 }
 
+/** Catégories d'un championnat : { HYPERCAR: 1, LMGT3: 2 } */
 async function categoryIds(db, seriesCode) {
-  const { rows } = await db.query(
-    'SELECT c.code, c.id FROM categories c JOIN series s ON s.id = c.series_id WHERE s.code = $1', [seriesCode],
+  const result = await db.query(
+    'SELECT c.code, c.id FROM categories c JOIN series s ON s.id = c.series_id WHERE s.code = $1',
+    [seriesCode],
   );
-  return Object.fromEntries(rows.map((r) => [r.code, r.id]));
+  const ids = {};
+  for (const row of result.rows) {
+    ids[row.code] = row.id;
+  }
+  return ids;
 }
 
-const upsertTeam = (db, t) => upsert(db, 'teams', {
-  series_id: t.seriesId, ref: t.ref, name: t.name, color: t.color ?? '#888888', nationality: t.nationality ?? null,
-}, ['series_id', 'ref']);
+/** Équipe, identifiée par (championnat, ref). */
+function upsertTeam(db, team) {
+  return upsert(db, 'teams', {
+    series_id: team.seriesId,
+    ref: team.ref,
+    name: team.name,
+    color: team.color ?? '#888888', // gris si pas de couleur connue
+    nationality: team.nationality ?? null,
+  }, ['series_id', 'ref']);
+}
 
-const upsertDriver = (db, d) => upsert(db, 'drivers', {
-  ref: d.ref, first_name: d.firstName, last_name: d.lastName, code: d.code ?? null,
-  nationality: d.nationality ?? null, birth_date: d.birthDate ?? null,
-}, ['ref']);
+/** Pilote, identifié par sa ref (ex. "f1:max_verstappen", "wec:sebastien-buemi"). */
+function upsertDriver(db, driver) {
+  return upsert(db, 'drivers', {
+    ref: driver.ref,
+    first_name: driver.firstName,
+    last_name: driver.lastName,
+    code: driver.code ?? null,
+    nationality: driver.nationality ?? null,
+    birth_date: driver.birthDate ?? null,
+  }, ['ref']);
+}
 
-const upsertEntry = (db, e) => upsert(db, 'entries', {
-  season_id: e.seasonId, car_number: e.carNumber, team_id: e.teamId,
-  category_id: e.categoryId ?? null, car_model: e.carModel ?? null,
-}, ['season_id', 'car_number']);
+/** Engagement (= une voiture d'une saison), identifié par (saison, numéro de voiture). */
+function upsertEntry(db, entry) {
+  return upsert(db, 'entries', {
+    season_id: entry.seasonId,
+    car_number: entry.carNumber,
+    team_id: entry.teamId,
+    category_id: entry.categoryId ?? null,
+    car_model: entry.carModel ?? null,
+  }, ['season_id', 'car_number']);
+}
 
 /**
- * Remplace l'équipage d'une voiture. Seules les différences sont écrites
- * (les triggers ne "rafraîchissent" l'engagement que si l'équipage change vraiment).
- * @param {{driverId:number, rounds:number[]|null}[]} crew
+ * Remplace l'équipage d'une voiture.
+ * On n'écrit que les différences : les pilotes retirés sont supprimés, les autres ajoutés ou mis à jour.
+ * (Ainsi la voiture n'est marquée "modifiée" pour la synchro que si l'équipage change vraiment.)
+ *
+ * @param {{driverId:number, rounds:number[]|null}[]} crew rounds = manches disputées (null = toutes)
  */
 async function setCrew(db, entryId, crew) {
-  await db.query('DELETE FROM entry_drivers WHERE entry_id = $1 AND NOT (driver_id = ANY ($2))', [entryId, crew.map((c) => c.driverId)]);
-  for (const { driverId, rounds } of crew) {
+  const driverIds = crew.map((member) => member.driverId);
+  await db.query(
+    'DELETE FROM entry_drivers WHERE entry_id = $1 AND NOT (driver_id = ANY ($2))',
+    [entryId, driverIds],
+  );
+
+  for (const member of crew) {
     await db.query(
       `INSERT INTO entry_drivers (entry_id, driver_id, rounds) VALUES ($1, $2, $3)
        ON CONFLICT (entry_id, driver_id) DO UPDATE SET rounds = EXCLUDED.rounds
        WHERE entry_drivers.rounds IS DISTINCT FROM EXCLUDED.rounds`,
-      [entryId, driverId, rounds ?? null],
+      [entryId, member.driverId, member.rounds ?? null],
     );
   }
 }
 
-const upsertRace = (db, r) => upsert(db, 'races', {
-  season_id: r.seasonId, round: r.round, name: r.name, circuit: r.circuit ?? null,
-  country: r.country ?? null, start_at: r.startAt,
-}, ['season_id', 'round']);
+/** Course, identifiée par (saison, numéro de manche). */
+function upsertRace(db, race) {
+  return upsert(db, 'races', {
+    season_id: race.seasonId,
+    round: race.round,
+    name: race.name,
+    circuit: race.circuit ?? null,
+    country: race.country ?? null,
+    start_at: race.startAt,
+  }, ['season_id', 'round']);
+}
 
 /**
- * Synchronise les sessions importées d'une course (clé : ref). Les sessions importées
- * qui ont disparu de la source sont supprimées ; les sessions saisies à la main (ref NULL) sont conservées.
- * @returns {Promise<Record<string, number>>} ref -> id de session
+ * Met à jour les sessions importées d'une course (identifiées par leur ref : "FP1", "Q", "R"…).
+ * Une session importée qui a disparu de la source est supprimée.
+ * Les sessions saisies à la main par un admin (ref vide) ne sont jamais touchées.
+ *
+ * @returns {Promise<Record<string, number>>} ref -> id de session, ex. { Q: 12, R: 13 }
  */
 async function syncSessions(db, raceId, sessions) {
   const ids = {};
-  for (const s of sessions) {
-    ids[s.ref] = await upsert(db, 'sessions', { race_id: raceId, ref: s.ref, type: s.type, start_at: s.startAt }, ['race_id', 'ref']);
+  for (const session of sessions) {
+    ids[session.ref] = await upsert(db, 'sessions', {
+      race_id: raceId,
+      ref: session.ref,
+      type: session.type,
+      start_at: session.startAt,
+    }, ['race_id', 'ref']);
   }
+
+  const keptRefs = Object.keys(ids);
   await db.query(
-    'DELETE FROM sessions WHERE race_id = $1 AND ref IS NOT NULL AND NOT (ref = ANY ($2))', [raceId, Object.keys(ids)],
+    'DELETE FROM sessions WHERE race_id = $1 AND ref IS NOT NULL AND NOT (ref = ANY ($2))',
+    [raceId, keptRefs],
   );
   return ids;
 }
 
 /**
- * Remplace les résultats d'une session par ceux fournis (upsert + suppression des lignes absentes).
+ * Remplace les résultats d'une session par ceux fournis :
+ * ajoute ou met à jour chaque ligne, puis supprime les voitures qui ne sont plus dans la liste.
+ *
  * @param {{entryId:number, teamId?:number|null, position?:number|null, classPosition?:number|null, points?:number, status?:string}[]} rows
  */
 async function syncResults(db, sessionId, rows) {
-  for (const r of rows) {
+  for (const row of rows) {
     await upsert(db, 'results', {
-      session_id: sessionId, entry_id: r.entryId, team_id: r.teamId ?? null, position: r.position ?? null,
-      class_position: r.classPosition ?? null, points: r.points ?? 0, status: r.status ?? 'FINISHED',
+      session_id: sessionId,
+      entry_id: row.entryId,
+      team_id: row.teamId ?? null,
+      position: row.position ?? null,
+      class_position: row.classPosition ?? null,
+      points: row.points ?? 0,
+      status: row.status ?? 'FINISHED',
     }, ['session_id', 'entry_id']);
   }
+
+  const keptEntryIds = rows.map((row) => row.entryId);
   await db.query(
-    'DELETE FROM results WHERE session_id = $1 AND NOT (entry_id = ANY ($2))', [sessionId, rows.map((r) => r.entryId)],
+    'DELETE FROM results WHERE session_id = $1 AND NOT (entry_id = ANY ($2))',
+    [sessionId, keptEntryIds],
   );
 }
 

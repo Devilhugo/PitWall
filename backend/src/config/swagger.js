@@ -1,10 +1,14 @@
 /**
- * Chargement de la spécification OpenAPI (docs/openapi.yaml) servie par Swagger UI.
- * Approche "contract first" : le YAML est la référence partagée entre le front et le back.
+ * swagger.js — charge la documentation de l'API (fichier docs/openapi.yaml).
+ *
+ * Ce fichier YAML décrit chaque route (paramètres, réponses). Swagger UI l'affiche
+ * sous forme de page web interactive sur /api-docs.
  */
 const fs = require('fs');
 const path = require('path');
 const YAML = require('yaml');
 
 const specPath = path.join(__dirname, '../../docs/openapi.yaml');
-module.exports = YAML.parse(fs.readFileSync(specPath, 'utf8'));
+const specText = fs.readFileSync(specPath, 'utf8');
+
+module.exports = YAML.parse(specText);

@@ -1,69 +1,121 @@
 /**
- * Calcul des points de pronostic.
+ * scoring.service.js — calcul des points des pronostics.
  *
- * Barème (modifiable ici uniquement) :
- *  - pilote/voiture à la bonne place du podium : 10 pts
- *  - sur le podium mais à une autre place      :  3 pts
- *  - pole position exacte                       :  5 pts
- *  - WEC : vainqueur LMGT3 exact                :  5 pts ("catégorie gagnante")
- * Score maximum : 35 pts en F1, 40 pts en WEC.
+ * Barème (c'est le SEUL endroit où il est défini) :
+ *  - voiture à la bonne place du podium           : 10 pts
+ *  - voiture sur le podium mais à une autre place :  3 pts
+ *  - pole position exacte                         :  5 pts
+ *  - WEC uniquement : vainqueur LMGT3 exact       :  5 pts
+ * Score maximum : 35 pts en F1 (3×10 + 5), 40 pts en WEC (35 + 5).
  *
- * En WEC, le podium et la pole se jugent dans la catégorie reine (Hypercar), sur la position
- * DANS la catégorie : c'est ce qui intéresse les fans, et c'est l'information officielle publiée.
+ * En WEC, plusieurs catégories courent ensemble. Le podium et la pole se jugent dans la
+ * catégorie reine (Hypercar), avec la position DANS cette catégorie.
+ *
+ * Exemple : podium réel [A, B, C], pronostic [A, C, D]
+ *   A bien placé → 10, C sur le podium mais mal placé → 3, D absent → 0. Total : 13.
  */
 const SCORING = { exactPosition: 10, podiumWrongPosition: 3, pole: 5, classWinner: 5 };
-// Ordre de préférence pour la pole : l'Hyperpole (WEC) prime sur les qualifications.
+
+// Sessions qui donnent la pole, par ordre de priorité : l'Hyperpole (WEC) passe avant les qualifications.
 const POLE_SESSIONS = ['HYPERPOLE', 'QUALIFYING'];
-// Catégorie du podium et de la pole (null = pas de catégorie, F1), et catégorie du bonus.
+
+// Catégorie du podium et de la pole pour chaque championnat (null = pas de catégorie, cas de la F1).
 const PODIUM_CATEGORY = { f1: null, wec: 'HYPERCAR' };
+
+// Catégorie du bonus "vainqueur de catégorie" (null = pas de bonus).
 const CLASS_WINNER_CATEGORY = { f1: null, wec: 'LMGT3' };
 
 /**
- * Fonction pure (sans accès base) : facile à tester et à décrire dans le rapport.
- * @param {{p1:number,p2:number,p3:number,pole:number|null,classWinner:number|null}} prediction
- * @param {{podium:number[], pole:number|null, classWinner:number|null}} outcome engagements réellement classés
+ * Calcule le score d'un pronostic. Fonction "pure" : pas d'accès à la base, donc facile à tester.
+ *
+ * @param {{p1:number, p2:number, p3:number, pole:number|null, classWinner:number|null}} prediction
+ *        les voitures choisies (id d'engagement)
+ * @param {{podium:number[], pole:number|null, classWinner:number|null}} outcome
+ *        le résultat réel (voir raceOutcome)
+ * @returns {number} nombre de points
  */
 function computeScore(prediction, outcome) {
-  const { podium, pole, classWinner } = outcome;
-  const predicted = [prediction.p1, prediction.p2, prediction.p3];
-  let score = predicted.reduce((total, entryId, index) => {
-    if (podium[index] === entryId) return total + SCORING.exactPosition;
-    if (podium.includes(entryId)) return total + SCORING.podiumWrongPosition;
-    return total;
-  }, 0);
-  if (pole !== null && prediction.pole === pole) score += SCORING.pole;
-  if (classWinner !== null && prediction.classWinner === classWinner) score += SCORING.classWinner;
+  let score = 0;
+
+  // Podium
+  const predictedPodium = [prediction.p1, prediction.p2, prediction.p3];
+  for (let place = 0; place < 3; place += 1) {
+    const entryId = predictedPodium[place];
+    if (outcome.podium[place] === entryId) {
+      score += SCORING.exactPosition;
+    } else if (outcome.podium.includes(entryId)) {
+      score += SCORING.podiumWrongPosition;
+    }
+  }
+
+  // Pole position
+  if (outcome.pole !== null && prediction.pole === outcome.pole) {
+    score += SCORING.pole;
+  }
+
+  // Vainqueur de catégorie (WEC)
+  if (outcome.classWinner !== null && prediction.classWinner === outcome.classWinner) {
+    score += SCORING.classWinner;
+  }
+
   return score;
 }
 
 /**
- * Extrait le résultat utile au barème à partir des lignes de résultats d'une course.
- * Fonction pure, elle aussi testable sans base.
+ * À partir des résultats d'une course, trouve le podium, la pole et le vainqueur de catégorie.
+ * Fonction pure, elle aussi.
+ *
  * @param {{type:string, entry_id:number, rank:number|null, category:string|null}[]} rows
+ *        résultats des sessions RACE / QUALIFYING / HYPERPOLE (rank = position dans la catégorie)
+ * @param {'f1'|'wec'} series
+ * @returns {{podium:number[], pole:number|null, classWinner:number|null}}
  */
 function raceOutcome(rows, series) {
   const podiumCategory = PODIUM_CATEGORY[series] ?? null;
   const winnerCategory = CLASS_WINNER_CATEGORY[series] ?? null;
-  const race = rows.filter((r) => r.type === 'RACE' && r.rank !== null);
 
-  const podium = race.filter((r) => r.category === podiumCategory && r.rank <= 3)
-    .sort((a, b) => a.rank - b.rank).map((r) => r.entry_id);
-  const pole = POLE_SESSIONS
-    .map((type) => rows.find((r) => r.type === type && r.category === podiumCategory && r.rank === 1))
-    .find(Boolean)?.entry_id ?? null;
-  const classWinner = winnerCategory
-    ? race.find((r) => r.category === winnerCategory && r.rank === 1)?.entry_id ?? null
-    : null;
+  // Voitures classées en course
+  const raceRows = rows.filter((r) => r.type === 'RACE' && r.rank !== null);
+
+  // Podium : les 3 premiers de la bonne catégorie, du 1er au 3e
+  const podiumRows = raceRows.filter((r) => r.category === podiumCategory && r.rank <= 3);
+  podiumRows.sort((a, b) => a.rank - b.rank);
+  const podium = podiumRows.map((r) => r.entry_id);
+
+  // Pole : le 1er de l'Hyperpole s'il existe, sinon le 1er des qualifications
+  let pole = null;
+  for (const sessionType of POLE_SESSIONS) {
+    const first = rows.find((r) => r.type === sessionType && r.category === podiumCategory && r.rank === 1);
+    if (first) {
+      pole = first.entry_id;
+      break;
+    }
+  }
+
+  // Vainqueur de la catégorie bonus (WEC seulement)
+  let classWinner = null;
+  if (winnerCategory) {
+    const winner = raceRows.find((r) => r.category === winnerCategory && r.rank === 1);
+    if (winner) {
+      classWinner = winner.entry_id;
+    }
+  }
+
   return { podium, pole, classWinner };
 }
 
 /**
- * Recalcule le score de tous les pronostics d'une course.
- * Appelé après la saisie ou l'import des résultats ; sans podium complet, rien n'est calculé.
+ * Recalcule le score de TOUS les pronostics d'une course et l'enregistre en base.
+ * Appelé après chaque saisie ou import de résultats.
+ * Tant que le podium n'est pas complet (course pas encore courue), rien n'est calculé.
+ *
+ * @param {number} raceId
+ * @param {object} db connexion (souvent le client d'une transaction)
  * @returns {Promise<number>} nombre de pronostics mis à jour
  */
 async function recomputeRaceScores(raceId, db) {
-  const { rows } = await db.query(
+  // rank = position au général en F1 (pas de catégorie), position dans la catégorie en WEC.
+  const resultsQuery = await db.query(
     `SELECT s.type, r.entry_id, c.code AS category, sr.code AS series,
             CASE WHEN c.id IS NULL THEN r.position ELSE r.class_position END AS rank
        FROM results r
@@ -76,19 +128,30 @@ async function recomputeRaceScores(raceId, db) {
       WHERE s.race_id = $1 AND (s.type = 'RACE' OR s.type = ANY ($2))`,
     [raceId, POLE_SESSIONS],
   );
+  const rows = resultsQuery.rows;
   if (rows.length === 0) return 0;
 
   const outcome = raceOutcome(rows, rows[0].series);
   if (outcome.podium.length < 3) return 0;
 
-  const { rows: predictions } = await db.query('SELECT * FROM predictions WHERE race_id = $1', [raceId]);
+  const predictionsQuery = await db.query('SELECT * FROM predictions WHERE race_id = $1', [raceId]);
+  const predictions = predictionsQuery.rows;
   if (predictions.length === 0) return 0;
 
-  const ids = predictions.map((p) => p.id);
-  const scores = predictions.map((p) => computeScore({
-    p1: p.p1_entry_id, p2: p.p2_entry_id, p3: p.p3_entry_id, pole: p.pole_entry_id, classWinner: p.class_winner_entry_id,
-  }, outcome));
-  // Une seule requête pour toutes les mises à jour (au lieu d'un UPDATE par pronostic).
+  const ids = [];
+  const scores = [];
+  for (const p of predictions) {
+    ids.push(p.id);
+    scores.push(computeScore({
+      p1: p.p1_entry_id,
+      p2: p.p2_entry_id,
+      p3: p.p3_entry_id,
+      pole: p.pole_entry_id,
+      classWinner: p.class_winner_entry_id,
+    }, outcome));
+  }
+
+  // Une seule requête pour tout mettre à jour : unnest associe ids[i] avec scores[i].
   await db.query(
     'UPDATE predictions p SET score = u.score FROM unnest($1::int[], $2::int[]) AS u(id, score) WHERE p.id = u.id',
     [ids, scores],

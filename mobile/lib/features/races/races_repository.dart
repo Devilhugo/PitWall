@@ -1,39 +1,68 @@
+// races_repository.dart — calendrier, résultats et voitures, lus UNIQUEMENT dans la base du téléphone.
+//
+// Ces écrans fonctionnent donc hors connexion ; les données sont tenues à jour par SyncService.
+//
+// Pour relier les tables entre elles (une voiture → son équipe, ses pilotes…), on construit d'abord
+// un index "id → ligne" (voir LocalCache.indexById). Retrouver une ligne dans un index est immédiat,
+// alors que la chercher dans une liste obligerait à tout parcourir à chaque fois.
+
 import '../../core/cache/local_cache.dart';
 import 'race_models.dart';
 
-/// Accès au calendrier et aux résultats, entièrement depuis la base locale :
-/// ces écrans fonctionnent donc hors connexion. Les données sont tenues à jour par SyncService.
-///
-/// Les "jointures" se font par index (Map id -> ligne) : O(n + m) au lieu de O(n × m)
-/// avec des boucles imbriquées, ce qui reste rapide même sur un téléphone d'entrée de gamme.
 class RacesRepository {
   RacesRepository(this._cache);
 
   final LocalCache _cache;
 
-  /// Code du championnat ('f1'/'wec') pour chaque saison.
+  /// Pour chaque saison, le code de son championnat : { idSaison: 'f1' | 'wec' }.
   Map<int, String> _seriesBySeason() {
-    final seriesCodes = {for (final s in _cache.getAll('series')) (s['id'] as int): s['code'] as String};
-    return {for (final s in _cache.getAll('seasons')) (s['id'] as int): seriesCodes[s['series_id']] ?? '?'};
+    final seriesCodes = <int, String>{};
+    for (final series in _cache.getAll('series')) {
+      seriesCodes[series['id'] as int] = series['code'] as String;
+    }
+
+    final result = <int, String>{};
+    for (final season in _cache.getAll('seasons')) {
+      result[season['id'] as int] = seriesCodes[season['series_id']] ?? '?';
+    }
+    return result;
   }
 
+  /// id du championnat 'f1' ou 'wec' dans le cache (null s'il est absent).
+  Object? _seriesId(String series) {
+    for (final row in _cache.getAll('series')) {
+      if (row['code'] == series) return row['id'];
+    }
+    return null;
+  }
+
+  /// Le calendrier, trié par date. `series` = 'f1', 'wec', ou null pour tout.
   List<RaceView> getCalendar({String? series}) {
     final seriesBySeason = _seriesBySeason();
+
+    // Sessions rangées par course : { idCourse: [sessions…] }
     final sessionsByRace = <int, List<RaceSession>>{};
-    for (final session in _cache.getAll('sessions').map(RaceSession.fromJson)) {
+    for (final json in _cache.getAll('sessions')) {
+      final session = RaceSession.fromJson(json);
       sessionsByRace.putIfAbsent(session.raceId, () => []).add(session);
     }
 
-    final views = _cache.getAll('races').map(Race.fromJson).map((race) {
-      final sessions = sessionsByRace[race.id] ?? []
-        ..sort((a, b) => a.startAt.compareTo(b.startAt));
-      return RaceView(race: race, series: seriesBySeason[race.seasonId] ?? '?', sessions: sessions);
-    }).where((v) => series == null || v.series == series).toList()
-      ..sort((a, b) => a.race.startAt.compareTo(b.race.startAt));
+    final views = <RaceView>[];
+    for (final json in _cache.getAll('races')) {
+      final race = Race.fromJson(json);
+      final raceSeries = seriesBySeason[race.seasonId] ?? '?';
+      if (series != null && raceSeries != series) continue;
+
+      final sessions = sessionsByRace[race.id] ?? [];
+      sessions.sort((a, b) => a.startAt.compareTo(b.startAt));
+      views.add(RaceView(race: race, series: raceSeries, sessions: sessions));
+    }
+
+    views.sort((a, b) => a.race.startAt.compareTo(b.race.startAt));
     return views;
   }
 
-  /// Prochaine course encore ouverte aux pronostics pour un championnat.
+  /// Prochaine course d'un championnat encore ouverte aux pronostics, ou null.
   RaceView? nextOpenRace(String series, {DateTime? now}) {
     final reference = now ?? DateTime.now();
     for (final view in getCalendar(series: series)) {
@@ -42,56 +71,90 @@ class RacesRepository {
     return null;
   }
 
-  /// Vainqueur de la course (catégorie reine en WEC), ou null si pas encore de résultats.
+  /// Vainqueur d'une course (dans la catégorie Hypercar en WEC), ou null s'il n'y a pas encore de résultats.
   ResultView? winner(RaceView view) {
-    final race = view.sessions.where((s) => s.isRace).lastOrNull;
-    if (race == null) return null;
+    RaceSession? raceSession;
+    for (final session in view.sessions) {
+      if (session.isRace) raceSession = session; // on garde la dernière session "course"
+    }
+    if (raceSession == null) return null;
+
     final topCategory = view.series == 'wec' ? 'HYPERCAR' : null;
-    return getResults(race.id).where((r) => r.isClassified && r.rank == 1 && r.entry.category == topCategory).firstOrNull;
+    for (final result in getResults(raceSession.id)) {
+      if (result.isClassified && result.rank == 1 && result.entry.category == topCategory) {
+        return result;
+      }
+    }
+    return null;
   }
 
-  /// Saison la plus récente présente dans le cache pour un championnat.
+  /// Année la plus récente en cache pour un championnat (ex. 2026), ou null.
   int? latestYear(String series) {
-    final seriesId = _cache.getAll('series').where((s) => s['code'] == series).map((s) => s['id']).firstOrNull;
-    final years = _cache.getAll('seasons').where((s) => s['series_id'] == seriesId).map((s) => s['year'] as int);
-    return years.isEmpty ? null : years.reduce((a, b) => a > b ? a : b);
+    final seriesId = _seriesId(series);
+    int? latest;
+    for (final season in _cache.getAll('seasons')) {
+      if (season['series_id'] != seriesId) continue;
+      final year = season['year'] as int;
+      if (latest == null || year > latest) latest = year;
+    }
+    return latest;
   }
 
-  /// Voitures engagées sur une saison, éventuellement d'une seule catégorie (formulaire de pronostic).
+  /// Voitures engagées sur une saison, triées par numéro.
+  /// `category` : pour ne garder qu'une catégorie (ex. 'HYPERCAR' dans le formulaire de pronostic).
   List<EntryView> getEntries(int seasonId, {String? category}) {
     final builder = EntryBuilder(_cache);
-    return _cache
-        .getAll('entries')
-        .where((e) => e['season_id'] == seasonId)
-        .map(builder.build)
-        .where((e) => category == null || e.category == category)
-        .toList()
-      ..sort((a, b) => (int.tryParse(a.carNumber) ?? 999).compareTo(int.tryParse(b.carNumber) ?? 999));
+    final entries = <EntryView>[];
+    for (final json in _cache.getAll('entries')) {
+      if (json['season_id'] != seasonId) continue;
+      final entry = builder.build(json);
+      if (category != null && entry.category != category) continue;
+      entries.add(entry);
+    }
+
+    // Tri par numéro de voiture (un numéro non numérique passe à la fin)
+    int carNumberValue(EntryView e) => int.tryParse(e.carNumber) ?? 999;
+    entries.sort((a, b) => carNumberValue(a).compareTo(carNumberValue(b)));
+    return entries;
   }
 
+  /// Résultats d'une session, triés par catégorie (Hypercar avant LMGT3) puis par place.
+  /// Les voitures non classées (abandons…) sont à la fin de leur catégorie.
   List<ResultView> getResults(int sessionId) {
     final entries = _cache.indexById('entries');
     final builder = EntryBuilder(_cache);
-    final results = _cache.getAll('results').where((r) => r['session_id'] == sessionId && entries.containsKey(r['entry_id'])).map((r) {
-      return ResultView(
-        position: r['position'] as int?,
-        classPosition: r['class_position'] as int?,
-        points: (r['points'] as num?)?.toDouble() ?? 0,
-        status: r['status'] as String? ?? '',
-        entry: builder.build(entries[r['entry_id']]!),
-      );
-    }).toList();
-    // Par catégorie (Hypercar avant LMGT3), puis par place ; les non-classés en fin de groupe.
-    int order(ResultView r) => r.isClassified ? r.rank! : 9000 + (r.position ?? 999);
+
+    final results = <ResultView>[];
+    for (final row in _cache.getAll('results')) {
+      if (row['session_id'] != sessionId) continue;
+      final entry = entries[row['entry_id']];
+      if (entry == null) continue; // voiture inconnue du cache : on l'ignore
+      results.add(ResultView(
+        position: row['position'] as int?,
+        classPosition: row['class_position'] as int?,
+        points: (row['points'] as num?)?.toDouble() ?? 0,
+        status: row['status'] as String? ?? '',
+        entry: builder.build(entry),
+      ));
+    }
+
+    // Ordre dans la catégorie : la place si classé, sinon un grand nombre (donc à la fin).
+    int order(ResultView r) {
+      if (r.isClassified) return r.rank!;
+      return 9000 + (r.position ?? 999);
+    }
+
     results.sort((a, b) {
       final byCategory = (a.entry.category ?? '').compareTo(b.entry.category ?? '');
-      return byCategory != 0 ? byCategory : order(a).compareTo(order(b));
+      if (byCategory != 0) return byCategory;
+      return order(a).compareTo(order(b));
     });
     return results;
   }
 }
 
-/// Construit des EntryView en réutilisant les index (créés une seule fois par appel).
+/// Fabrique des EntryView (voitures prêtes à afficher) à partir des lignes "entries" du cache.
+/// Les index des équipes, pilotes et catégories sont construits une seule fois, à la création.
 class EntryBuilder {
   EntryBuilder(LocalCache cache)
       : _teams = cache.indexById('teams'),
@@ -104,16 +167,28 @@ class EntryBuilder {
 
   EntryView build(Map<String, dynamic> entry) {
     final team = _teams[entry['team_id']];
-    final driverIds = (entry['driver_ids'] as List?)?.cast<int>() ?? const [];
-    final drivers = driverIds.map((id) => _drivers[id]).whereType<Map<String, dynamic>>().toList();
-    // F1 : "L. Norris" ; WEC (équipage) : "Buemi / Hartley / Hirakawa"
-    final label = drivers.length == 1
-        ? '${(drivers.first['first_name'] as String)[0]}. ${drivers.first['last_name']}'
-        : drivers.map((d) => d['last_name']).join(' / ');
+    final driverIds = (entry['driver_ids'] as List?)?.cast<int>() ?? const <int>[];
+
+    // Les pilotes connus de cette voiture
+    final drivers = <Map<String, dynamic>>[];
+    for (final id in driverIds) {
+      final driver = _drivers[id];
+      if (driver != null) drivers.add(driver);
+    }
+
+    // Texte des pilotes : F1 (un pilote) → "L. Norris" ; WEC (équipage) → "Buemi / Hartley / Hirakawa"
+    final String driversLabel;
+    if (drivers.length == 1) {
+      final firstName = drivers.first['first_name'] as String;
+      driversLabel = '${firstName[0]}. ${drivers.first['last_name']}';
+    } else {
+      driversLabel = drivers.map((d) => d['last_name']).join(' / ');
+    }
+
     return EntryView(
       id: entry['id'] as int,
       carNumber: entry['car_number'] as String,
-      drivers: label,
+      drivers: driversLabel,
       driverIds: driverIds,
       teamId: entry['team_id'] as int?,
       team: team?['name'] as String? ?? '?',

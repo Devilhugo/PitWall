@@ -1,3 +1,14 @@
+// common_widgets.dart — petits widgets réutilisés par plusieurs écrans.
+//
+//  - OfflineBanner      : bandeau "Mode hors connexion"
+//  - SeriesBadge        : pastille "F1" / "WEC"
+//  - TeamColorBar       : petit trait à la couleur de l'équipe
+//  - EmptyState         : message centré (liste vide, erreur)
+//  - ResponsiveBody     : limite la largeur du contenu sur grand écran
+//  - SeriesSelector     : boutons F1 / WEC (/ Tout)
+//  - MasterDetailLayout : liste + détail côte à côte sur tablette
+//  - FavoriteButton     : étoile des favoris
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,28 +17,40 @@ import '../providers.dart';
 import '../sync/sync_service.dart';
 import '../utils/formatters.dart';
 
-/// Bandeau affiché quand la dernière synchronisation a échoué : l'utilisateur sait
-/// que les données viennent du cache et de quand elles datent.
+/// Bandeau affiché quand la dernière synchronisation a échoué :
+/// l'utilisateur sait que les données viennent du cache, et de quand elles datent.
 class OfflineBanner extends ConsumerWidget {
   const OfflineBanner({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sync = ref.watch(lastSyncProvider);
-    if (sync == null || sync.isOnline) return const SizedBox.shrink();
+    if (sync == null || sync.isOnline) {
+      return const SizedBox.shrink(); // rien à afficher
+    }
+
+    final String date;
+    if (sync.lastSync == null) {
+      date = 'aucune donnée';
+    } else {
+      date = 'données du ${formatDateTime(sync.lastSync!.toLocal())}';
+    }
+    final reason = sync.status == SyncStatus.offline ? 'Mode hors connexion' : 'Serveur indisponible';
 
     final scheme = Theme.of(context).colorScheme;
-    final date = sync.lastSync == null ? 'aucune donnée' : 'données du ${formatDateTime(sync.lastSync!.toLocal())}';
-    final reason = sync.status == SyncStatus.offline ? 'Mode hors connexion' : 'Serveur indisponible';
     return Material(
       color: scheme.tertiaryContainer,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(children: [
-          Icon(Icons.cloud_off, size: 18, color: scheme.onTertiaryContainer),
-          const SizedBox(width: 8),
-          Expanded(child: Text('$reason — $date', style: TextStyle(color: scheme.onTertiaryContainer))),
-        ]),
+        child: Row(
+          children: [
+            Icon(Icons.cloud_off, size: 18, color: scheme.onTertiaryContainer),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('$reason — $date', style: TextStyle(color: scheme.onTertiaryContainer)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -43,34 +66,41 @@ class SeriesBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isF1 = series == 'f1';
+    final background = isF1 ? scheme.primaryContainer : scheme.secondaryContainer;
+    final textColor = isF1 ? scheme.onPrimaryContainer : scheme.onSecondaryContainer;
+
     return Container(
       width: 48,
       padding: const EdgeInsets.symmetric(vertical: 6),
-      decoration: BoxDecoration(
-        color: isF1 ? scheme.primaryContainer : scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(8),
-      ),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(8)),
       child: Text(
         seriesLabel(series),
         textAlign: TextAlign.center,
-        style: TextStyle(fontWeight: FontWeight.bold, color: isF1 ? scheme.onPrimaryContainer : scheme.onSecondaryContainer),
+        style: TextStyle(fontWeight: FontWeight.bold, color: textColor),
       ),
     );
   }
 }
 
-/// Liseré de couleur d'équipe (on utilise les couleurs, pas les logos, qui sont protégés).
+/// Petit trait vertical à la couleur de l'équipe.
+/// (On utilise les couleurs des équipes, pas leurs logos, qui sont protégés par le droit d'auteur.)
 class TeamColorBar extends StatelessWidget {
   const TeamColorBar(this.hex, {super.key});
 
   final String hex;
 
   @override
-  Widget build(BuildContext context) =>
-      Container(width: 4, height: 32, decoration: BoxDecoration(color: hexColor(hex), borderRadius: BorderRadius.circular(2)));
+  Widget build(BuildContext context) {
+    return Container(
+      width: 4,
+      height: 32,
+      decoration: BoxDecoration(color: hexColor(hex), borderRadius: BorderRadius.circular(2)),
+    );
+  }
 }
 
-/// Message centré pour les listes vides ou les erreurs.
+/// Message centré avec une icône, pour les listes vides ou les erreurs.
+/// `action` : un bouton facultatif sous le message.
 class EmptyState extends StatelessWidget {
   const EmptyState({super.key, required this.icon, required this.message, this.action});
 
@@ -79,20 +109,28 @@ class EmptyState extends StatelessWidget {
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
             Icon(icon, size: 48, color: Theme.of(context).colorScheme.outline),
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center),
-            if (action != null) ...[const SizedBox(height: 16), action!],
-          ]),
+            if (action != null) ...[
+              const SizedBox(height: 16),
+              action!,
+            ],
+          ],
         ),
-      );
+      ),
+    );
+  }
 }
 
-/// Limite la largeur du contenu sur tablette / grand écran pour garder des lignes lisibles.
+/// Sur tablette ou ordinateur, limite la largeur du contenu (sinon les lignes sont trop longues à lire).
 class ResponsiveBody extends StatelessWidget {
   const ResponsiveBody({super.key, required this.child, this.maxWidth = 760});
 
@@ -100,12 +138,15 @@ class ResponsiveBody extends StatelessWidget {
   final double maxWidth;
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: child),
-      );
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: child),
+    );
+  }
 }
 
-/// Sélecteur de championnat réutilisé par plusieurs écrans.
+/// Boutons pour choisir le championnat : F1 / WEC (et "Tout" si allowAll).
+/// La valeur null signifie "Tout".
 class SeriesSelector extends StatelessWidget {
   const SeriesSelector({super.key, required this.value, required this.onChanged, this.allowAll = false});
 
@@ -114,22 +155,26 @@ class SeriesSelector extends StatelessWidget {
   final bool allowAll;
 
   @override
-  Widget build(BuildContext context) => SegmentedButton<String?>(
-        segments: [
-          if (allowAll) const ButtonSegment(value: null, label: Text('Tout')),
-          const ButtonSegment(value: 'f1', label: Text('F1')),
-          const ButtonSegment(value: 'wec', label: Text('WEC')),
-        ],
-        selected: {value},
-        onSelectionChanged: (selection) => onChanged(selection.first),
-        showSelectedIcon: false,
-      );
+  Widget build(BuildContext context) {
+    return SegmentedButton<String?>(
+      segments: [
+        if (allowAll) const ButtonSegment(value: null, label: Text('Tout')),
+        const ButtonSegment(value: 'f1', label: Text('F1')),
+        const ButtonSegment(value: 'wec', label: Text('WEC')),
+      ],
+      selected: {value},
+      onSelectionChanged: (selection) => onChanged(selection.first),
+      showSelectedIcon: false,
+    );
+  }
 }
 
-/// Vue maître/détail adaptative :
-///  - téléphone : la liste seule (le détail s'ouvre dans une nouvelle page) ;
+/// Mise en page "liste + détail" qui s'adapte à la largeur de l'écran :
+///  - téléphone : la liste seule (toucher un élément ouvre une nouvelle page) ;
 ///  - tablette / grand écran : la liste à gauche, le détail à droite.
-/// [masterBuilder] reçoit `isWide` pour choisir entre "sélectionner" et "naviguer" au toucher.
+///
+/// `masterBuilder` construit la liste ; il reçoit `isWide` pour savoir si un toucher
+/// doit "sélectionner" l'élément (grand écran) ou "ouvrir une page" (téléphone).
 class MasterDetailLayout extends StatelessWidget {
   const MasterDetailLayout({
     super.key,
@@ -141,25 +186,37 @@ class MasterDetailLayout extends StatelessWidget {
   });
 
   final Widget Function(BuildContext context, bool isWide) masterBuilder;
-  final Widget? detail;
-  final Widget placeholder;
-  final double breakpoint;
-  final double masterWidth;
+  final Widget? detail; // null si rien n'est sélectionné
+  final Widget placeholder; // affiché à droite quand rien n'est sélectionné
+  final double breakpoint; // largeur à partir de laquelle on passe en deux colonnes
+  final double masterWidth; // largeur de la liste en mode deux colonnes
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
+  Widget build(BuildContext context) {
+    // LayoutBuilder donne la place disponible (constraints.maxWidth).
+    return LayoutBuilder(
+      builder: (context, constraints) {
         final isWide = constraints.maxWidth >= breakpoint;
         final master = masterBuilder(context, isWide);
-        if (!isWide) return ResponsiveBody(child: master);
-        return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(width: masterWidth, child: master),
-          const VerticalDivider(width: 1),
-          Expanded(child: detail ?? placeholder),
-        ]);
-      });
+
+        if (!isWide) {
+          return ResponsiveBody(child: master);
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(width: masterWidth, child: master),
+            const VerticalDivider(width: 1),
+            Expanded(child: detail ?? placeholder),
+          ],
+        );
+      },
+    );
+  }
 }
 
-/// Étoile pour ajouter / retirer un pilote ou une équipe des favoris.
+/// Étoile pour ajouter ou retirer un pilote / une équipe des favoris.
+/// `favoriteKey` est de la forme "driver:12" ou "team:3".
 class FavoriteButton extends ConsumerWidget {
   const FavoriteButton(this.favoriteKey, {super.key});
 
@@ -170,7 +227,10 @@ class FavoriteButton extends ConsumerWidget {
     final isFavorite = ref.watch(favoritesProvider).contains(favoriteKey);
     return IconButton(
       tooltip: isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris',
-      icon: Icon(isFavorite ? Icons.star : Icons.star_border, color: isFavorite ? Colors.amber.shade700 : null),
+      icon: Icon(
+        isFavorite ? Icons.star : Icons.star_border,
+        color: isFavorite ? Colors.amber.shade700 : null,
+      ),
       onPressed: () => ref.read(favoritesProvider.notifier).toggle(favoriteKey),
     );
   }

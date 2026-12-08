@@ -1,18 +1,25 @@
-/// Configuration globale de l'application.
-class AppConfig {
-  const AppConfig._();
+// app_config.dart — réglages généraux de l'application.
 
-  /// URL de l'API. 10.0.2.2 = "localhost" de la machine hôte vu depuis l'émulateur Android.
-  /// Surchargeable au lancement : flutter run --dart-define=API_URL=http://192.168.1.20:3000/api
+class AppConfig {
+  const AppConfig._(); // pas d'instance : on utilise directement AppConfig.apiBaseUrl, etc.
+
+  /// Adresse de l'API.
+  /// Par défaut 10.0.2.2, qui est le "localhost" de l'ordinateur vu depuis l'émulateur Android.
+  /// On peut la changer au lancement :
+  ///   flutter run --dart-define=API_URL=http://192.168.1.20:3000/api
   static const apiBaseUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:3000/api');
 
-  /// Fichiers servis par le même serveur (photos des voitures) : http://hôte:3000/media/…
-  static String mediaUrl(String path) => '${apiBaseUrl.replaceFirst(RegExp(r'/api/?$'), '')}/media/$path';
+  /// Adresse d'une photo servie par le même serveur.
+  /// Exemple : mediaUrl('cars/wec-8.jpg') → http://10.0.2.2:3000/media/cars/wec-8.jpg
+  static String mediaUrl(String path) {
+    final serverUrl = apiBaseUrl.replaceFirst(RegExp(r'/api/?$'), ''); // on retire le "/api" final
+    return '$serverUrl/media/$path';
+  }
 
-  /// Délai court : au Splash Screen, on préfère basculer vite en mode hors ligne
-  /// plutôt que de faire attendre l'utilisateur (et vider la batterie) sur un réseau faible.
+  /// Temps d'attente maximum d'une requête. Volontairement court : au démarrage, on préfère passer
+  /// vite en mode hors connexion plutôt que de faire attendre l'utilisateur sur un réseau faible.
   static const networkTimeout = Duration(seconds: 5);
 
-  /// Durée minimale d'affichage du Splash Screen, pour éviter un simple "flash".
+  /// Durée minimale d'affichage du Splash Screen (pour éviter un simple "flash" à l'écran).
   static const splashMinDuration = Duration(milliseconds: 800);
 }
