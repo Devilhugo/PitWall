@@ -12,6 +12,7 @@
 import 'package:dio/dio.dart';
 
 import '../cache/local_cache.dart';
+import '../config/app_config.dart';
 import '../network/api_client.dart';
 import '../../features/predictions/predictions_repository.dart';
 
@@ -20,7 +21,7 @@ enum SyncStatus { synced, offline, error }
 
 /// Bilan d'une synchronisation (affiché par le bandeau "hors connexion").
 class SyncResult {
-  const SyncResult(this.status, {this.lastSync, this.sentPredictions = 0, this.rejectedPredictions = 0});
+  const SyncResult(this.status, {this.lastSync, this.sentPredictions = 0, this.rejectedPredictions = 0, this.detail});
 
   final SyncStatus status;
 
@@ -30,6 +31,9 @@ class SyncResult {
   /// Pronostics en attente envoyés / refusés par le serveur pendant cette synchro.
   final int sentPredictions;
   final int rejectedPredictions;
+
+  /// Cause de l'échec, en clair (affichée dans le bandeau quand le cache est vide).
+  final String? detail;
 
   bool get isOnline => status == SyncStatus.synced;
 }
@@ -49,7 +53,12 @@ class SyncService {
       if (since != null) {
         queryParameters['since'] = since;
       }
-      final res = await _api.dio.get<Map<String, dynamic>>('/sync', queryParameters: queryParameters);
+      final res = await _api.dio.get<Map<String, dynamic>>(
+        '/sync',
+        queryParameters: queryParameters,
+        // Délai de réponse plus long : la première synchro renvoie toute la saison.
+        options: Options(receiveTimeout: AppConfig.syncReceiveTimeout),
+      );
 
       // 2 et 3. Enregistrement
       await _apply(res.data!);
@@ -65,7 +74,27 @@ class SyncService {
       );
     } on DioException catch (e) {
       final status = e.isNetworkError ? SyncStatus.offline : SyncStatus.error;
-      return SyncResult(status, lastSync: _cache.lastSync);
+      return SyncResult(status, lastSync: _cache.lastSync, detail: _explain(e));
+    } catch (e) {
+      // Réponse inattendue (format JSON différent, base locale en erreur…) : on le dit au lieu de planter.
+      return SyncResult(SyncStatus.error, lastSync: _cache.lastSync, detail: 'Réponse inattendue : $e');
+    }
+  }
+
+  /// Traduit une erreur Dio en phrase utile pour comprendre ce qui bloque.
+  String _explain(DioException e) {
+    final url = AppConfig.apiBaseUrl;
+    switch (e.type) {
+      case DioExceptionType.connectionError:
+        return 'Aucun serveur à $url. Le back est-il lancé (npm run dev) ?';
+      case DioExceptionType.connectionTimeout:
+        return 'Le serveur $url ne répond pas (délai de connexion dépassé).';
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.sendTimeout:
+        return 'Le serveur $url répond trop lentement.';
+      default:
+        final code = e.response?.statusCode;
+        return code != null ? 'Erreur du serveur (HTTP $code) : ${e.userMessage}' : e.userMessage;
     }
   }
 

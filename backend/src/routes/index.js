@@ -1,12 +1,6 @@
 /**
  * routes/index.js — la liste de TOUTES les adresses de l'API (toutes préfixées par /api).
  *
- * Chaque ligne se lit ainsi :
- *     router.<méthode HTTP>('<chemin>', <vérifications…>, <contrôleur>)
- * Exemple :
- *     router.post('/leagues', requireAuth, requireBody('name', 'series'), wrap(leagues.create));
- *     → POST /api/leagues : il faut être connecté, envoyer "name" et "series", puis leagues.create s'exécute.
- *
  * Les vérifications possibles :
  *  - requireAuth            : l'utilisateur doit être connecté (jeton valide) ;
  *  - ...admin               : il doit en plus être administrateur ;

@@ -19,9 +19,6 @@ import '../races/race_models.dart';
 
 /// Paramètres d'un classement : championnat ('f1'/'wec') et type ('drivers'/'teams').
 typedef StandingsQuery = ({String series, String type});
-
-/// Un classement. La réponse JSON est gardée telle quelle (Map) :
-/// { groups: [{ category, standings: [lignes…] }], rounds: [{ round, name }] }
 final standingsProvider = FutureProvider.family<CachedResult<Map<String, dynamic>>, StandingsQuery>((ref, q) {
   ref.watch(lastSyncProvider); // recharge après chaque synchronisation
   final year = ref.watch(racesRepositoryProvider).latestYear(q.series) ?? DateTime.now().year;

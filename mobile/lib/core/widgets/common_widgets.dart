@@ -19,11 +19,25 @@ import '../utils/formatters.dart';
 
 /// Bandeau affiché quand la dernière synchronisation a échoué :
 /// l'utilisateur sait que les données viennent du cache, et de quand elles datent.
-class OfflineBanner extends ConsumerWidget {
+/// Quand le cache est vide, il affiche aussi la cause (serveur absent, trop lent…) et un bouton "Réessayer".
+class OfflineBanner extends ConsumerStatefulWidget {
   const OfflineBanner({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OfflineBanner> createState() => _OfflineBannerState();
+}
+
+class _OfflineBannerState extends ConsumerState<OfflineBanner> {
+  bool _retrying = false;
+
+  Future<void> _retry() async {
+    setState(() => _retrying = true);
+    await refreshAll(ref);
+    if (mounted) setState(() => _retrying = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final sync = ref.watch(lastSyncProvider);
     if (sync == null || sync.isOnline) {
       return const SizedBox.shrink(); // rien à afficher
@@ -36,19 +50,36 @@ class OfflineBanner extends ConsumerWidget {
       date = 'données du ${formatDateTime(sync.lastSync!.toLocal())}';
     }
     final reason = sync.status == SyncStatus.offline ? 'Mode hors connexion' : 'Serveur indisponible';
+    // La cause n'est montrée que si le cache est vide : sinon l'app reste utilisable, inutile d'alarmer.
+    final showDetail = sync.lastSync == null && sync.detail != null;
 
     final scheme = Theme.of(context).colorScheme;
+    final textStyle = TextStyle(color: scheme.onTertiaryContainer);
     return Material(
       color: scheme.tertiaryContainer,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
         child: Row(
           children: [
             Icon(Icons.cloud_off, size: 18, color: scheme.onTertiaryContainer),
             const SizedBox(width: 8),
             Expanded(
-              child: Text('$reason — $date', style: TextStyle(color: scheme.onTertiaryContainer)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('$reason — $date', style: textStyle),
+                  if (showDetail)
+                    Text(sync.detail!, style: textStyle.copyWith(fontSize: 12)),
+                ],
+              ),
             ),
+            if (_retrying)
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+              )
+            else
+              TextButton(onPressed: _retry, child: const Text('Réessayer')),
           ],
         ),
       ),

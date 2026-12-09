@@ -20,6 +20,11 @@ class AppConfig {
   /// vite en mode hors connexion plutôt que de faire attendre l'utilisateur sur un réseau faible.
   static const networkTimeout = Duration(seconds: 5);
 
+  /// Temps d'attente de la RÉPONSE de GET /sync.
+  /// La première synchro télécharge toute la saison (courses, sessions, résultats…) : sur un émulateur,
+  /// le serveur peut mettre plus de 5 s à tout envoyer. La connexion, elle, garde le délai court ci-dessus.
+  static const syncReceiveTimeout = Duration(seconds: 60);
+
   /// Durée minimale d'affichage du Splash Screen (pour éviter un simple "flash" à l'écran).
   static const splashMinDuration = Duration(milliseconds: 800);
 }
